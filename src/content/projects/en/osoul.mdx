@@ -71,7 +71,7 @@ The machinery behind the KPIs, each one its own deep-dive later:
 - **[Table sessions](/projects/osoul-table-sessions)**: NFC/QR taps open a short-lived, table-bound session for anonymous diners.
 - **Multi-tenant provisioning**: dual-database provisioning with NestJS and TypeORM.
 - **[Recommendations](/projects/osoul-recommendations)**: menu data architecture, dish and beverage recommendations, meal-completion promos.
-- **Ad signals**: a tracking event schema and server-side CAPI events for ad-audience optimisation.
+- **[Ad signals](/projects/osoul-ad-signals)**: one signal service that deduplicates, matches and masks every guest event, then sends it through one Meta app to CAPI and three audiences per restaurant.
 - **[AI assistant](/projects/osoul-ai-assistant)**: LangChain tools that run with the user's own auth, PII redaction, and confirmation before any write.
 - **Diner identity**: reservation and diner profiles merged into one guest record.
 - **Reservations and flow control**: deposits, queues, multi-channel reminders and bots, loyalty to smooth peak hours.

@@ -14,6 +14,8 @@ highlights:
   - Multi-user SaaS built on Apify actors
   - Pipeline that finds jobs and matches them to each registered user's published profile
   - Tuned for cost, efficiency and performance
+  - Continuous feedback on every match (Applied, Not for me, Expired) feeding an evaluation set
+  - Extraction tested field by field; decision models integrated behind the exact matcher, versioned and compared before release
 outcome: Live at 10xjobs.vercel.app.
 differently: "I am building an evaluation set from the pipeline's own output, so the LLM follows one defined reasoning approach when it extracts fields from job descriptions, and its accuracy can be measured."
 skills: [typescript, nodejs, postgresql, data-pipelines, embeddings, semantic-search]
@@ -21,7 +23,7 @@ media:
   - { src: ../../../assets/experience/10xjobs/job-detail.png, alt: "10xJobs job detail for an AI Engineer post on LinkedIn, with role, seniority, arrangement, places, contract type and salary fields, and Applied, Not for me and Expired buttons", caption: "A matched job, with the fields the pipeline extracts from the post.", device: phone }
   - { src: ../../../assets/experience/10xjobs/preferences.png, alt: "10xJobs preferences form for an AI Engineer profile: position, years of experience and seniority checkboxes", caption: "Each user publishes one or more profiles; jobs must match every answer.", device: phone }
   - { src: ../../../assets/experience/10xjobs/tech-stack.png, alt: "10xJobs tech-stack ratings from 1 (learning) to 5 (expert) for FastAPI, Claude Code and Data Pipeline", caption: "Rated tech stack: jobs that need something off the list are skipped.", device: phone }
-updatedAt: 2026-11-19
+updatedAt: 2026-11-27
 ---
 ## Context
 
@@ -30,3 +32,5 @@ Software engineers lose hours a week scanning job boards for the few posts that 
 ## My part
 
 I build 10xJobs end to end as a side project: a multi-user SaaS on top of Apify actors, and a pipeline that collects new posts, extracts their fields into a typed record with an LLM, and matches them to each user's published profiles. The pipeline is tuned for cost, efficiency and performance, since every scraped post and every match has a price.
+
+On top of matching, I build the loop that makes it better: users rate each match in one click, those labels and hand-checked posts form an evaluation set that tests the extraction pipeline, and decision models handle only the cases the rules cannot settle, each new version compared with the current one before it ships.

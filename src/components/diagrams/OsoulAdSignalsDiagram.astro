@@ -1,0 +1,16 @@
+---
+import LayerDiagram from './LayerDiagram.astro';
+---
+<LayerDiagram
+  title="Osoul ad signals"
+  desc="QR code scans, orders, reservations, the waitlist and visits all arrive at one signal service. Each event goes through pre-processing, deduplication, normalisation, identity matching and masking before it is processed. The output goes through one Osoul Meta app, acting on behalf of each restaurant, to the restaurant's Conversions API dataset and to its three audiences: reservations, customers and anonymous guests."
+  frame={{ label: 'Signal service', from: 1, to: 2 }}
+  layers={[
+    { caption: 'Sources', nodes: [{ label: 'QR scans', sub: 'table sessions' }, { label: 'Orders' }, { label: 'Reservations', sub: 'app · bot · phone' }, { label: 'Waitlist' }, { label: 'Visits', sub: 'POS ticket' }] },
+    { caption: 'Intake', nodes: [{ label: 'Verify · pre-process', sub: 'signature · schema' }, { label: 'Dedup', sub: 'idempotency · timing', accent: true }] },
+    { caption: 'Processing', nodes: [{ label: 'Normalise', sub: 'E.164 · lowercase' }, { label: 'Identity match', sub: 'guest record', accent: true }, { label: 'Mask', sub: 'hash · drop free text' }] },
+    { caption: 'One Meta app, per restaurant', nodes: [{ label: 'Conversions API', sub: 'dataset events' }, { label: 'Audiences', sub: 'reservations · customers' }, { label: 'Anonymous guests', sub: 'dataset audience' }] },
+  ]}
+>
+  <slot />
+</LayerDiagram>

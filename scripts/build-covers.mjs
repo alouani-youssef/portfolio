@@ -91,10 +91,32 @@ const search = svg('Segmentation, like a hash table', `
   ${bucket(760, 'ai-eng · senior · remote · eu', ['profile 3', 'profile 18', 'profile 25'], true)}${bucket(1100, 'data · lead · hybrid', ['profile 9', 'profile 31'], false)}
   <text x="760" y="860" font-family="${FONT}" font-size="24" fill="#1d4ed8">full check (answers · tech stack) only inside the bucket</text>`);
 
+const quality = svg('Matches that improve from feedback', `
+  ${box(80, 200, 400, 130, 'Matches', 'exact check · decision model', true)}${arrow(480, 265, 600, 265)}
+  ${box(610, 200, 420, 130, 'User feedback', 'one click per match')}
+  ${key(1080, 180, 220, 'Applied', '#0f766e')}${key(1080, 254, 220, 'Not for me', '#b91c1c')}${key(1310, 217, 210, 'Expired', '#94a3b8')}
+  ${arrow(820, 330, 820, 450)}
+  ${box(610, 460, 420, 130, 'Evaluation set', 'per field · per decision')}${arrow(1030, 525, 1130, 525)}
+  ${box(1140, 460, 380, 130, 'Decision models', 'versioned · side by side')}
+  <polyline points="1330,590 1330,690 280,690" fill="none" stroke="#94a3b8" stroke-width="4"/>${arrow(280, 690, 280, 340)}
+  <text x="760" y="676" text-anchor="middle" font-family="${FONT}" font-size="24" fill="#64748b">promoted only if it scores at least as well</text>
+  <text x="80" y="800" font-family="${FONT}" font-size="28" fill="#64748b">Every label becomes a test case; every change is measured before it ships</text>`);
+
+const adSignals = svg('Ad signals: one event, sent once', `
+  ${box(80, 200, 300, 100, 'QR scans', 'fbp · fbc')}${box(80, 320, 300, 100, 'Orders')}${box(80, 440, 300, 100, 'Reservations')}
+  ${box(80, 560, 300, 100, 'Waitlist')}${box(80, 680, 300, 100, 'Visits', 'POS ticket')}
+  ${arrow(380, 250, 520, 440)}${arrow(380, 370, 520, 460)}${arrow(380, 490, 520, 480)}${arrow(380, 610, 520, 500)}${arrow(380, 730, 520, 520)}
+  ${box(530, 360, 440, 240, 'Signal service', 'dedup · match · mask', true)}
+  ${arrow(970, 420, 1110, 270)}${arrow(970, 480, 1110, 480)}${arrow(970, 540, 1110, 690)}
+  ${box(1120, 200, 400, 140, 'Meta CAPI', 'one app, per restaurant')}${box(1120, 410, 400, 140, 'Customer lists', 'reservations · customers')}${box(1120, 620, 400, 140, 'Anonymous guests', 'dataset audience')}
+  <text x="80" y="850" font-family="${FONT}" font-size="28" fill="#64748b">Every source feeds one service; Meta sees each conversion exactly once</text>`);
+
 const COVERS = {
+  'osoul-ad-signals': () => adSignals,
   chatbots: () => chatbots,
   '10xjobs-ingestion': () => frame('docs/galery/01_Data_Ingestion_Pipeline_What_Is_Data_Ingestion_Pipeline_82bab9ad91.png', { bg: { r: 44, g: 49, b: 56, alpha: 1 } }),
   '10xjobs-search': () => search,
+  '10xjobs-quality': () => quality,
   'osoul-multi-tenancy': () => frame('src/assets/projects/osoul/multi-tenant-platform.png', { pad: 50 }),
   'osoul-ai-assistant': () => frame('src/assets/projects/osoul/portal-dashboard.png', { extract: { left: 2600, top: 540, width: 840, height: 1230 }, bg: { r: 241, g: 245, b: 249, alpha: 1 }, pad: 40 }),
   'osoul-recommendations': () => phones(['src/assets/projects/osoul/guest-home.png', 'src/assets/projects/osoul/guest-pairings.png'], { r: 254, g: 243, b: 230, alpha: 1 }),

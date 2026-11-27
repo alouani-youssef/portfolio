@@ -1,0 +1,172 @@
+---
+/**
+ * Workflow diagram with hand-placed nodes and routed, labelled edges, for flows
+ * that branch, loop or run in parallel lanes (LayerDiagram only stacks rows).
+ * Coordinates are in viewBox units (default width 720). Colours come only from
+ * theme variables, so it reads in light and dark mode.
+ */
+type Side = 'top' | 'bottom' | 'left' | 'right';
+type Pt = [number, number];
+export interface FlowNode {
+  id: string; x: number; y: number; w: number; h?: number;
+  label: string; sub?: string;
+  /** accent: main component · store: database · decision: branch · external: outside the system · planned: not built yet · end: outcome */
+  kind?: 'default' | 'accent' | 'store' | 'decision' | 'external' | 'planned' | 'end';
+}
+export interface FlowEdge {
+  from: string; to: string; label?: string;
+  /** main: the primary path · async: an event or background hand-off · default: secondary path */
+  style?: 'default' | 'main' | 'async';
+  fromSide?: Side; toSide?: Side;
+  /** Fraction along the side where the edge leaves or arrives (default 0.5). */
+  fromAt?: number; toAt?: number;
+  /** Explicit bend points; the path runs start → via… → end in straight segments. */
+  via?: Pt[];
+  /** Label position; defaults to the middle of the longest segment. */
+  labelAt?: Pt;
+}
+export interface FlowGroup { label: string; x: number; y: number; w: number; h: number; note?: string }
+interface Props { title: string; desc: string; width?: number; height: number; nodes: FlowNode[]; edges: FlowEdge[]; groups?: FlowGroup[]; legend?: boolean }
+const { title, desc, width = 720, height, nodes, edges, groups = [], legend = true } = Astro.props;
+
+const NODE_H = 52;
+const id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const byId = new Map(nodes.map((n) => [n.id, { ...n, h: n.h ?? NODE_H }]));
+const box = (nid: string) => {
+  const n = byId.get(nid);
+  if (!n) throw new Error(`FlowDiagram "${title}": unknown node "${nid}"`);
+  return n;
+};
+
+function anchor(n: ReturnType<typeof box>, side: Side, at = 0.5): Pt {
+  if (side === 'top') return [n.x + n.w * at, n.y];
+  if (side === 'bottom') return [n.x + n.w * at, n.y + n.h];
+  if (side === 'left') return [n.x, n.y + n.h * at];
+  return [n.x + n.w, n.y + n.h * at];
+}
+function autoSides(a: ReturnType<typeof box>, b: ReturnType<typeof box>): [Side, Side] {
+  const overlapY = a.y < b.y + b.h && b.y < a.y + a.h;
+  if (overlapY) return b.x >= a.x + a.w ? ['right', 'left'] : ['left', 'right'];
+  return b.y >= a.y + a.h ? ['bottom', 'top'] : ['top', 'bottom'];
+}
+const vertical = (s: Side) => s === 'top' || s === 'bottom';
+
+const routed = edges.map((e) => {
+  const a = box(e.from), b = box(e.to);
+  const [fs, ts] = e.fromSide && e.toSide ? [e.fromSide, e.toSide] : autoSides(a, b);
+  const s = anchor(a, e.fromSide ?? fs, e.fromAt), t = anchor(b, e.toSide ?? ts, e.toAt);
+  const f = e.fromSide ?? fs, to = e.toSide ?? ts;
+  let pts: Pt[];
+  if (e.via) pts = [s, ...e.via, t];
+  else if (vertical(f) && vertical(to)) pts = s[0] === t[0] ? [s, t] : [s, [s[0], (s[1] + t[1]) / 2], [t[0], (s[1] + t[1]) / 2], t];
+  else if (!vertical(f) && !vertical(to)) pts = s[1] === t[1] ? [s, t] : [s, [(s[0] + t[0]) / 2, s[1]], [(s[0] + t[0]) / 2, t[1]], t];
+  else if (vertical(f)) pts = [s, [s[0], t[1]], t];
+  else pts = [s, [t[0], s[1]], t];
+  let best = 0, mid: Pt = s, flat = false;
+  for (let i = 1; i < pts.length; i++) {
+    const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len > best) { best = len; flat = pts[i][1] === pts[i - 1][1]; mid = [(pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2]; }
+  }
+  // A label on a short horizontal edge would cover the arrowhead, so it sits above the line.
+  if (flat && best < 80) mid = [mid[0], mid[1] - 9];
+  return { ...e, d: pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' '), mid: e.labelAt ?? mid, style: e.style ?? 'default' };
+});
+
+const cylinder = (x: number, y: number, w: number, h: number) => {
+  const e = 7;
+  return {
+    body: `M${x},${y + e} A${w / 2},${e} 0 0 1 ${x + w},${y + e} V${y + h - e} A${w / 2},${e} 0 0 1 ${x},${y + h - e} Z`,
+    lid: `M${x},${y + e} A${w / 2},${e} 0 0 0 ${x + w},${y + e}`,
+  };
+};
+const legendY = height - 14;
+---
+<figure class="diagram my-8">
+  <div class="diagram-scroll overflow-x-auto">
+  <svg role="img" aria-labelledby={`${id}-t ${id}-d`} viewBox={`0 0 ${width} ${height}`} class="h-auto w-full min-w-[600px]">
+    <title id={`${id}-t`}>{title}</title>
+    <desc id={`${id}-d`}>{desc}</desc>
+    <defs>
+      {['default', 'main', 'async'].map((k) => (
+        <marker id={`${id}-arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class={`f-head f-head-${k}`} />
+        </marker>
+      ))}
+    </defs>
+    {groups.map((g) => (
+      <g>
+        <rect x={g.x} y={g.y} width={g.w} height={g.h} rx="12" class="f-group" />
+        <text x={g.x + 12} y={g.y + 17} class="f-caption">{g.label}</text>
+        {g.note && <text x={g.x + g.w - 12} y={g.y + 17} text-anchor="end" class="f-note">{g.note}</text>}
+      </g>
+    ))}
+    {routed.map((e) => (
+      <path d={e.d} class={`f-edge f-edge-${e.style}`} marker-end={`url(#${id}-arrow-${e.style})`} />
+    ))}
+    {[...byId.values()].map((n) => {
+      const kind = n.kind ?? 'default';
+      const cx = n.x + n.w / 2;
+      const cyl = kind === 'store' ? cylinder(n.x, n.y, n.w, n.h) : null;
+      const top = kind === 'store' ? n.y + 7 : n.y;
+      const labelY = n.sub ? top + (n.y + n.h - top) / 2 - 3 : top + (n.y + n.h - top) / 2 + 4.5;
+      return (
+        <g class={`f-node-${kind}`}>
+          {cyl ? (
+            <>
+              <path d={cyl.body} class="f-shape" />
+              <path d={cyl.lid} class="f-shape f-lid" />
+            </>
+          ) : kind === 'decision' ? (
+            <polygon points={`${cx},${n.y} ${n.x + n.w},${n.y + n.h / 2} ${cx},${n.y + n.h} ${n.x},${n.y + n.h / 2}`} class="f-shape" />
+          ) : (
+            <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={kind === 'end' ? n.h / 2 : 8} class="f-shape" />
+          )}
+          <text x={cx} y={labelY} text-anchor="middle" class="f-label">{n.label}</text>
+          {n.sub && <text x={cx} y={labelY + 16} text-anchor="middle" class="f-sub">{n.sub}</text>}
+        </g>
+      );
+    })}
+    {routed.filter((e) => e.label).map((e) => (
+      <text x={e.mid[0]} y={e.mid[1] + 3.5} text-anchor="middle" class={`f-edge-label f-edge-label-${e.style}`}>{e.label}</text>
+    ))}
+    {legend && (
+      <g class="f-legend">
+        {[['main', 'main path'], ['default', 'branch'], ['async', 'event · background']].map(([k, text], i) => (
+          <g>
+            <line x1={24 + i * 150} y1={legendY} x2={56 + i * 150} y2={legendY} class={`f-edge f-edge-${k}`} marker-end={`url(#${id}-arrow-${k})`} />
+            <text x={64 + i * 150} y={legendY + 4} class="f-note">{text}</text>
+          </g>
+        ))}
+        <rect x={474} y={legendY - 7} width="22" height="14" rx="4" class="f-legend-planned" />
+        <text x={504} y={legendY + 4} class="f-note">not built yet</text>
+      </g>
+    )}
+  </svg>
+  </div>
+  <slot />
+</figure>
+
+<style>
+  .diagram svg { color: var(--fg); font-family: var(--font-sans); }
+  .f-group { fill: var(--subtle); stroke: var(--border); stroke-width: 1; }
+  .f-caption { fill: var(--muted); font-size: 10.5px; font-family: var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; }
+  .f-note { fill: var(--muted); font-size: 10.5px; }
+  .f-shape { fill: var(--bg); stroke: var(--border); stroke-width: 1.25; }
+  .f-lid { fill: none; }
+  .f-node-accent .f-shape { stroke: var(--accent); stroke-width: 1.75; fill: color-mix(in oklch, var(--accent) 9%, var(--bg)); }
+  .f-node-store .f-shape { stroke: var(--muted); }
+  .f-node-decision .f-shape { stroke: var(--accent); stroke-width: 1.5; }
+  .f-node-external .f-shape { fill: var(--subtle); }
+  .f-node-planned .f-shape, .f-legend-planned { fill: none; stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 5 4; }
+  .f-node-planned .f-label, .f-node-planned .f-sub { fill: var(--muted); }
+  .f-node-end .f-shape { fill: var(--subtle); }
+  .f-label { fill: currentColor; font-size: 12.5px; font-weight: 600; }
+  .f-sub { fill: var(--muted); font-size: 10.5px; }
+  .f-edge { fill: none; stroke: var(--muted); stroke-width: 1.25; stroke-linejoin: round; }
+  .f-edge-main { stroke: var(--accent); stroke-width: 1.75; }
+  .f-edge-async { stroke-dasharray: 5 4; }
+  .f-head { fill: var(--muted); }
+  .f-head-main { fill: var(--accent); }
+  .f-edge-label { font-size: 10.5px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+  .f-edge-label-main { fill: var(--accent); font-weight: 600; }
+</style>

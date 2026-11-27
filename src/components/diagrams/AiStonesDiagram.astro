@@ -1,16 +1,50 @@
 ---
-import LayerDiagram from './LayerDiagram.astro';
+import FlowDiagram from './FlowDiagram.astro';
 ---
-<LayerDiagram
+<FlowDiagram
   title="AI Stones: an AI harness for Claude Code"
-  desc="Claude Code runs inside a harness of 13 hooks (protection: access guard, blocked rm, atomic commits, workflows gate; process: assumptions, testing, 4D; quality: naming, format, complexity, dev container; memory: history and code graph), 44 Markdown skills loaded on demand, project tools and JSON settings. ai-stones init detects the stack (languages, frameworks, package manager, commands, conventions), asks for the context it cannot infer, then installs only the selected setup: AGENT.md and CLAUDE.md, .mcp.json, and .claude/ with settings, hooks, skills, commands and tools. stones.json records answers and file hashes so re-runs update unedited files and preserve edited ones."
-  layers={[
-    { caption: 'Model', nodes: [{ label: 'Claude Code session', sub: 'tool calls · edits · commands' }] },
-    { caption: '13 hooks', nodes: [{ label: 'Protection', sub: 'access · rm · CI gate', accent: true }, { label: 'Process', sub: 'assumptions · tests' }, { label: 'Quality', sub: 'naming · format' }, { label: 'Memory', sub: 'history · graph' }] },
-    { caption: 'Knowledge and tools', nodes: [{ label: 'Skills', sub: '44, on demand' }, { label: 'Project tools', sub: 'local CI · PR drafts' }, { label: 'AGENT.md', sub: 'project brief' }] },
-    { caption: 'Install', nodes: [{ label: 'npx ai-stones init', sub: 'detect · ask · install', accent: true }] },
+  desc="Install: npx ai-stones init detects the stack (languages, frameworks, commands, conventions), asks only for the context it cannot infer, then installs the selected setup: AGENT.md, .mcp.json and .claude/ with settings, hooks, skills and tools. stones.json stores the answers and a hash of every installed file, so a re-run uses previous answers as defaults, updates unedited files and keeps edited ones. Every tool call: Claude Code, with the AGENT.md brief loaded, calls a tool; pre-tool hooks (access guard, blocked rm, atomicity, workflows gate) either deny it, returning the reason to Claude, or allow it; post-tool hooks format the edit and check naming; the result goes back to Claude. Skills, 44 Markdown guides, load only when a task matches. Shipping a change: a spec and plan pass the assumptions gate, the change is built test-first under the edit hooks, scored against the plan's KPIs, and run through the GitHub workflows locally with act; the workflows hook blocks merge and publish until that run has passed for the current code, and a failure goes back to the build."
+  height={566}
+  groups={[
+    { label: '1 · Install · npx ai-stones init', note: '--dry-run previews every change', x: 16, y: 16, w: 688, h: 124 },
+    { label: '2 · Every tool call', note: '13 hooks · 8 on by default', x: 16, y: 160, w: 688, h: 212 },
+    { label: '3 · Shipping a change', note: 'merge and publish stay blocked until local CI passes', x: 16, y: 392, w: 688, h: 134 },
   ]}
-  side={{ label: 'stones.json', sub: 'answers · file hashes', layer: 3 }}
+  nodes={[
+    { id: 'detect', x: 32, y: 52, w: 150, label: 'Detect stack', sub: 'languages · commands' },
+    { id: 'ask', x: 212, y: 52, w: 150, label: 'Ask for context', sub: 'purpose · conventions' },
+    { id: 'install', kind: 'accent', x: 392, y: 52, w: 150, label: 'Install selected', sub: 'AGENT.md · .claude/' },
+    { id: 'state', kind: 'store', x: 572, y: 48, w: 116, h: 60, label: 'stones.json', sub: 'answers · hashes' },
+    { id: 'session', kind: 'accent', x: 32, y: 214, w: 140, label: 'Claude Code', sub: 'AGENT.md brief loaded' },
+    { id: 'pre', kind: 'decision', x: 206, y: 206, w: 174, h: 68, label: 'Pre-tool hooks', sub: 'access · rm · CI gate' },
+    { id: 'tool', x: 414, y: 214, w: 120, label: 'Tool runs', sub: 'edit · bash' },
+    { id: 'post', x: 568, y: 214, w: 120, label: 'Post-tool hooks', sub: 'format · naming' },
+    { id: 'blocked', kind: 'end', x: 206, y: 300, w: 174, h: 40, label: 'Denied · reason to Claude' },
+    { id: 'skills', kind: 'external', x: 414, y: 296, w: 274, label: 'Skills · 44 Markdown guides', sub: 'loaded only when a task matches' },
+    { id: 'plan', x: 32, y: 432, w: 116, label: 'Spec & plan', sub: 'assumptions gate' },
+    { id: 'build', x: 165, y: 432, w: 116, label: 'Build', sub: 'test-first · hooks' },
+    { id: 'score', x: 298, y: 432, w: 116, label: 'Scorecard', sub: 'KPIs from the plan' },
+    { id: 'ci', kind: 'accent', x: 431, y: 432, w: 116, label: 'Local CI', sub: 'act · ci-local.sh' },
+    { id: 'merge', kind: 'end', x: 564, y: 438, w: 116, h: 40, label: 'Merge · publish' },
+  ]}
+  edges={[
+    { from: 'detect', to: 'ask', style: 'main' },
+    { from: 'ask', to: 'install', style: 'main' },
+    { from: 'install', to: 'state', style: 'main' },
+    { from: 'state', to: 'ask', style: 'async', fromSide: 'bottom', toSide: 'bottom', via: [[630, 124], [287, 124]], label: 're-run: answers as defaults, edits kept', labelAt: [458, 124] },
+    { from: 'session', to: 'pre', label: 'call', style: 'main' },
+    { from: 'pre', to: 'tool', label: 'allow', style: 'main' },
+    { from: 'tool', to: 'post', style: 'main' },
+    { from: 'post', to: 'session', fromSide: 'top', toSide: 'top', via: [[628, 194], [102, 194]], label: 'result', labelAt: [365, 194], style: 'main' },
+    { from: 'pre', to: 'blocked', label: 'deny' },
+    { from: 'blocked', to: 'session', fromSide: 'left', toSide: 'bottom', toAt: 0.7 },
+    { from: 'skills', to: 'session', style: 'async', fromSide: 'bottom', toSide: 'bottom', toAt: 0.2, via: [[551, 360], [60, 360]], label: 'on demand', labelAt: [300, 360] },
+    { from: 'plan', to: 'build', style: 'main' },
+    { from: 'build', to: 'score', style: 'main' },
+    { from: 'score', to: 'ci', style: 'main' },
+    { from: 'ci', to: 'merge', label: 'pass', style: 'main' },
+    { from: 'ci', to: 'build', fromSide: 'bottom', toSide: 'bottom', via: [[489, 508], [223, 508]], label: 'fail → fix', labelAt: [356, 508] },
+  ]}
 >
   <slot />
-</LayerDiagram>
+</FlowDiagram>

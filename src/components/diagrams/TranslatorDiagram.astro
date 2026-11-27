@@ -1,16 +1,52 @@
 ---
-import LayerDiagram from './LayerDiagram.astro';
+import FlowDiagram from './FlowDiagram.astro';
 ---
-<LayerDiagram
+<FlowDiagram
   title="translator: low-cost, context-aware translation"
-  desc="A client sends text, a JSON document or an S3/MinIO bucket to a FastAPI service. A three-tier cache on PostgreSQL with pgvector answers first: exact, normalized with Duckling entity placeholders, then semantic, guarded by trust, entity and negation checks. On a miss, the service scores complexity: simple text goes to NLLB-200 3.3B running locally, and text at or above the threshold, or matching brand vocabulary, goes to an LLM (Gemini, Ollama or OpenRouter) with similar stored translations added as prompt examples. multilingual-e5 scores each new translation, which is stored for later cache hits."
-  layers={[
-    { caption: 'Request', nodes: [{ label: 'FastAPI service', sub: 'text · JSON · S3 buckets', accent: true }] },
-    { caption: 'Three-tier cache', nodes: [{ label: 'Exact', sub: 'text hash' }, { label: 'Normalized', sub: 'Duckling entities' }, { label: 'Semantic', sub: 'pgvector · ≤ 0.02' }] },
-    { caption: 'Routed by complexity', nodes: [{ label: 'NLLB-200 3.3B', sub: 'simple text · local' }, { label: 'LLM', sub: 'Gemini · Ollama · OpenRouter', accent: true }] },
-    { caption: 'Score and store', nodes: [{ label: 'multilingual-e5', sub: 'quality score' }, { label: 'PostgreSQL', sub: 'translations · embeddings' }] },
+  desc="A text request is first checked: input with nothing to translate is returned as is. Otherwise the language pair is validated and a cache with a trust threshold of 0.85 is tried strict to loose: exact text or hash, normalized text with Duckling entity placeholders, then the nearest pgvector embedding within a cosine distance of 0.02. Any hit returns the stored translation. On a miss, the service compiles brand, glossary and domain context and scores complexity. Plain text goes to NLLB-200 3.3B running locally; text scoring 28 or more, or matching brand vocabulary, goes to an LLM (Gemini, Ollama or OpenRouter) after up to three similar stored translations are retrieved as prompt examples. multilingual-e5 scores the new translation, which is saved to PostgreSQL with its hashes and embedding, so later requests can hit the cache."
+  height={830}
+  groups={[
+    { label: 'Cache · trust ≥ 0.85', note: 'strict → loose', x: 24, y: 252, w: 500, h: 110 },
   ]}
-  side={{ label: 'Example retrieval', sub: 'similar translations in the prompt', layer: 2 }}
+  nodes={[
+    { id: 'req', kind: 'external', x: 230, y: 20, w: 180, label: 'Client request', sub: 'text · JSON node · S3 file' },
+    { id: 'check', kind: 'decision', x: 250, y: 96, w: 140, h: 60, label: 'Translatable?' },
+    { id: 'skip', kind: 'end', x: 470, y: 105, w: 200, h: 42, label: 'Original returned, skip logged' },
+    { id: 'detect', x: 230, y: 180, w: 180, label: 'Detect language', sub: 'en ↔ fr · es · ar · zh' },
+    { id: 'exact', x: 40, y: 296, w: 130, label: 'Exact', sub: 'text or SHA-256' },
+    { id: 'norm', x: 198, y: 296, w: 150, label: 'Normalized', sub: 'Duckling placeholders' },
+    { id: 'sem', x: 376, y: 296, w: 132, label: 'Semantic', sub: 'pgvector ≤ 0.02' },
+    { id: 'hit', kind: 'end', x: 548, y: 301, w: 148, h: 42, label: 'Cached translation' },
+    { id: 'ctx', x: 352, y: 396, w: 180, label: 'Context + complexity', sub: 'brand · glossary · score 0–100' },
+    { id: 'route', kind: 'decision', x: 362, y: 474, w: 160, h: 64, label: 'Complex or brand?' },
+    { id: 'nllb', x: 120, y: 480, w: 170, label: 'NLLB-200 3.3B', sub: 'local · CUDA / MPS / CPU' },
+    { id: 'examples', x: 546, y: 480, w: 150, label: 'Retrieve examples', sub: 'up to 3 · distance ≤ 0.4' },
+    { id: 'llm', kind: 'accent', x: 546, y: 570, w: 150, label: 'LLM', sub: 'Gemini · Ollama · OpenRouter' },
+    { id: 'score', x: 352, y: 654, w: 180, label: 'Quality score', sub: 'multilingual-e5-large' },
+    { id: 'store', kind: 'store', x: 372, y: 732, w: 140, h: 60, label: 'PostgreSQL', sub: 'row · hashes · embedding' },
+    { id: 'fresh', kind: 'end', x: 546, y: 741, w: 150, h: 42, label: 'Fresh translation' },
+  ]}
+  edges={[
+    { from: 'req', to: 'check', style: 'main' },
+    { from: 'check', to: 'skip', label: 'no' },
+    { from: 'check', to: 'detect', label: 'yes', style: 'main' },
+    { from: 'detect', to: 'exact', style: 'main', fromSide: 'bottom', toSide: 'left', via: [[320, 244], [31, 244], [31, 322]] },
+    { from: 'exact', to: 'norm', style: 'main' },
+    { from: 'norm', to: 'sem', style: 'main' },
+    { from: 'exact', to: 'hit', fromSide: 'top', fromAt: 0.75, toSide: 'top', via: [[137.5, 284], [622, 284]], label: 'hit', labelAt: [545, 284] },
+    { from: 'norm', to: 'hit', fromSide: 'top', fromAt: 0.75, toSide: 'top', via: [[310.5, 284], [622, 284]] },
+    { from: 'sem', to: 'hit', label: 'hit' },
+    { from: 'sem', to: 'ctx', label: 'miss', style: 'main' },
+    { from: 'ctx', to: 'route', style: 'main' },
+    { from: 'route', to: 'nllb', label: 'no', fromSide: 'left', toSide: 'right', style: 'main' },
+    { from: 'route', to: 'examples', label: 'yes', fromSide: 'right', toSide: 'left', style: 'main' },
+    { from: 'examples', to: 'llm', label: 'as prompt examples', style: 'main' },
+    { from: 'nllb', to: 'score', fromSide: 'bottom', toSide: 'left', style: 'main' },
+    { from: 'llm', to: 'score', fromSide: 'bottom', toSide: 'right', label: 'JSON-schema output', labelAt: [621, 640], style: 'main' },
+    { from: 'score', to: 'store', style: 'main' },
+    { from: 'store', to: 'fresh', style: 'main' },
+    { from: 'store', to: 'exact', style: 'async', fromSide: 'left', toSide: 'bottom', via: [[12, 762], [12, 380], [105, 380]], label: 'saved for future hits', labelAt: [190, 762] },
+  ]}
 >
   <slot />
-</LayerDiagram>
+</FlowDiagram>

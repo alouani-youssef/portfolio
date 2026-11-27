@@ -1,15 +1,65 @@
 ---
-import LayerDiagram from './LayerDiagram.astro';
+import FlowDiagram from './FlowDiagram.astro';
 ---
-<LayerDiagram
+<FlowDiagram
   title="archio object storage"
-  desc="Clients call a Go JSON REST API. Admin endpoints use HTTP Basic auth; every other endpoint uses an API key scoped to one bucket, except public read URLs for a single object version. Object bytes go to the storage path; versions, chunks, metadata and embeddings live in PostgreSQL with pgvector; Redis is connected and health-checked. After each upload the API publishes object.version.created to RabbitMQ, and a worker runs five phases with their own queues: deduplication, Docling conversion, a rule-based chunk quality filter, embedding through a text-embeddings server, and TF-IDF indexing for search re-ranking. Multi-node high availability is the next milestone."
-  layers={[
-    { caption: 'Clients', nodes: [{ label: 'Admin', sub: 'HTTP Basic' }, { label: 'Apps', sub: 'bucket API keys' }, { label: 'Public read URLs', sub: 'one version each' }] },
-    { caption: 'API and events', nodes: [{ label: 'Go REST API', sub: 'versions · search · metrics', accent: true }, { label: 'RabbitMQ', sub: 'per-phase queues · DLQ' }] },
-    { caption: 'Worker phases', nodes: [{ label: 'Dedup', sub: 'per bucket' }, { label: 'Docling', sub: 'conversion', accent: true }, { label: 'Quality', sub: 'chunk filter' }, { label: 'Embedding', sub: '768-dim' }, { label: 'Indexing', sub: 'TF-IDF' }] },
-    { caption: 'Data', nodes: [{ label: 'Object bytes', sub: 'STORAGE_PATH' }, { label: 'PostgreSQL', sub: 'Ent · pgvector HNSW' }, { label: 'Redis', sub: 'health-checked' }] },
+  desc="Upload: an app with a bucket-scoped API key PUTs an object to the Go REST API, which writes the bytes to the storage path and, in one PostgreSQL transaction, the new immutable version and its processing row, then publishes object.version.created to RabbitMQ. A multi-node cluster for high availability is the next milestone, not built yet. Worker pipeline: five phases, each with its own queue, retries after 5 s, 30 s and 2 min, and a dead-letter queue. Deduplication skips a copy already stored in the bucket; conversion sends the file to docling-serve for Markdown, chunks and metadata; a rule-based quality filter rejects junk chunks; embedding calls a text-embeddings server for 768-dimension vectors; indexing records TF-IDF term counts. The version then becomes searchable. Search: the query is embedded, HNSW on pgvector returns filtered candidates (rescanned exactly when short), TF-IDF re-ranks them, a minimum score of 0.6 cuts weak hits, and callers rate results, which feed precision at k and mean reciprocal rank."
+  height={648}
+  groups={[
+    { label: '1 · Upload', note: 'version + processing row in one transaction', x: 16, y: 16, w: 688, h: 182 },
+    { label: '2 · Worker pipeline', note: 'per-phase queue · retries 5s · 30s · 2m · DLQ', x: 16, y: 218, w: 688, h: 196 },
+    { label: '3 · Search', note: 'GET /v1/search', x: 16, y: 434, w: 688, h: 176 },
+  ]}
+  nodes={[
+    { id: 'app', kind: 'external', x: 32, y: 56, w: 120, label: 'App', sub: 'bucket API key' },
+    { id: 'api', kind: 'accent', x: 188, y: 56, w: 150, label: 'Go REST API', sub: 'new immutable version' },
+    { id: 'bytes', kind: 'store', x: 376, y: 52, w: 140, h: 60, label: 'Object bytes', sub: 'STORAGE_PATH' },
+    { id: 'ha', kind: 'planned', x: 552, y: 56, w: 136, label: 'Multi-node HA', sub: 'next milestone' },
+    { id: 'mq', x: 188, y: 130, w: 150, label: 'RabbitMQ', sub: 'archio.events' },
+    { id: 'pg', kind: 'store', x: 376, y: 126, w: 140, h: 60, label: 'PostgreSQL', sub: 'version · state row' },
+    { id: 'dedup', x: 32, y: 254, w: 116, label: 'Deduplication', sub: 'SHA-256 + size' },
+    { id: 'conv', kind: 'accent', x: 165, y: 254, w: 116, label: 'Conversion', sub: 'Docling chunks' },
+    { id: 'quality', x: 298, y: 254, w: 116, label: 'Quality', sub: 'rule-based filter' },
+    { id: 'embed', x: 431, y: 254, w: 116, label: 'Embedding', sub: '768-dim vectors' },
+    { id: 'index', x: 564, y: 254, w: 116, label: 'Indexing', sub: 'TF-IDF counts' },
+    { id: 'dup', kind: 'end', x: 32, y: 350, w: 116, h: 40, label: 'Skipped' },
+    { id: 'docling', kind: 'external', x: 165, y: 344, w: 116, label: 'docling-serve', sub: 'PDF · Office · images' },
+    { id: 'retry', kind: 'external', x: 298, y: 344, w: 116, label: 'Retry → DLQ', sub: 'attempts recorded' },
+    { id: 'tei', kind: 'external', x: 431, y: 344, w: 116, label: 'TEI server', sub: 'granite-278m' },
+    { id: 'done', kind: 'end', x: 564, y: 350, w: 116, h: 40, label: 'Searchable' },
+    { id: 'query', kind: 'external', x: 32, y: 470, w: 116, label: 'Query', sub: 'bucket API key' },
+    { id: 'embedq', x: 165, y: 470, w: 116, label: 'Embed query', sub: 'TEI · 768-dim' },
+    { id: 'hnsw', kind: 'accent', x: 298, y: 470, w: 116, label: 'HNSW search', sub: 'pgvector + filters' },
+    { id: 'rerank', x: 431, y: 470, w: 116, label: 'Re-rank', sub: 'TF-IDF counts' },
+    { id: 'cutoff', x: 564, y: 470, w: 116, label: 'Cutoff', sub: 'minScore 0.6' },
+    { id: 'rescan', x: 165, y: 546, w: 116, label: 'Exact rescan', sub: 'if hits < limit' },
+    { id: 'feedback', x: 398, y: 546, w: 132, label: 'Feedback', sub: 'precision@k · MRR' },
+    { id: 'hits', kind: 'end', x: 564, y: 552, w: 116, h: 40, label: 'Ranked hits' },
+  ]}
+  edges={[
+    { from: 'app', to: 'api', label: 'PUT', style: 'main' },
+    { from: 'api', to: 'bytes', style: 'main' },
+    { from: 'api', to: 'pg', fromSide: 'right', toSide: 'left', fromAt: 0.85, style: 'main' },
+    { from: 'bytes', to: 'ha', style: 'async' },
+    { from: 'api', to: 'mq', label: 'object.version.created', style: 'async' },
+    { from: 'mq', to: 'dedup', fromSide: 'bottom', toSide: 'left', via: [[263, 208], [24, 208], [24, 280]], label: 'consume', labelAt: [150, 208], style: 'async' },
+    { from: 'dedup', to: 'conv', style: 'main' },
+    { from: 'conv', to: 'quality', style: 'main' },
+    { from: 'quality', to: 'embed', style: 'main' },
+    { from: 'embed', to: 'index', style: 'main' },
+    { from: 'index', to: 'done', style: 'main' },
+    { from: 'dedup', to: 'dup', label: 'duplicate' },
+    { from: 'conv', to: 'docling', style: 'async' },
+    { from: 'quality', to: 'retry', label: 'on failure' },
+    { from: 'embed', to: 'tei', style: 'async' },
+    { from: 'query', to: 'embedq', style: 'main' },
+    { from: 'embedq', to: 'hnsw', style: 'main' },
+    { from: 'hnsw', to: 'rerank', style: 'main' },
+    { from: 'rerank', to: 'cutoff', style: 'main' },
+    { from: 'cutoff', to: 'hits', style: 'main' },
+    { from: 'hnsw', to: 'rescan', fromSide: 'bottom', toSide: 'right' },
+    { from: 'hits', to: 'feedback', label: 'rated', style: 'async' },
   ]}
 >
   <slot />
-</LayerDiagram>
+</FlowDiagram>

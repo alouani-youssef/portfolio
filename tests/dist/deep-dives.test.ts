@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readHtml, readText } from './helpers';
 
-const DIVES = ['osoul-multi-tenancy', 'osoul-table-sessions'] as const;
+const DIVES = ['osoul-ad-signals', 'osoul-multi-tenancy', 'osoul-table-sessions'] as const;
 /** Osoul work promoted to top-level case studies in their own focus area. */
 const PROMOTED = ['osoul-ai-assistant', 'osoul-recommendations', 'osoul-server-side-tracking'] as const;
 const H2 = ['Problem', 'Constraints', 'Architecture', 'Key decisions', 'Results', 'Stack and links'];

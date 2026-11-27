@@ -1,0 +1,80 @@
+---
+title: "10xJobs: feedback, testing and decision models"
+summary: "How matches get better over time: user feedback on every match, an evaluation set that tests the extraction pipeline, and decision models integrated behind the exact matcher."
+area: ai
+kind: side
+parent: en/10xjobs-ingestion
+company: en/10xjobs
+status: in-progress
+featured: false
+confidentiality: public
+order: 52
+skills: [typescript, nodejs, postgresql, data-pipelines]
+links: { demo: "https://10xjobs.vercel.app/" }
+media:
+  - { src: ../../../assets/experience/10xjobs/job-detail.png, alt: "10xJobs job detail for an AI Engineer post on LinkedIn, with extracted fields and Applied, Not for me and Expired buttons", caption: "Every match asks for feedback: Applied, Not for me or Expired.", device: phone }
+  - { src: ../../../assets/experience/10xjobs/navigation.png, alt: "10xJobs navigation with Matches, Applications and Preferences", caption: "Applications keeps what users acted on, which is also a label for the pipeline.", device: phone }
+cover: ../../../assets/projects/covers/10xjobs-quality.jpg
+coverAlt: "Feedback loop diagram: matches shown to users produce Applied, Not for me and Expired labels, which feed an evaluation set and the decision models, which in turn shape the next matches"
+updatedAt: 2026-11-27
+---
+import Gallery from '../../../components/Gallery.astro';
+import LayerDiagram from '../../../components/diagrams/LayerDiagram.astro';
+
+## Problem
+
+A pipeline that matches jobs to profiles can be fast and cheap and still be wrong: the LLM can misread a seniority, a profile answer can be too strict, or a job can match on paper and still be one the user would never apply to. Without a way to see those errors, every prompt change or new model is a guess. 10xJobs needs to know how good its matches are, catch regressions before users do, and improve from what users actually do with their matches.
+
+## Constraints
+
+- **Measured, not felt**: a change to a prompt, a model or a matching rule ships only if it is at least as good on the same test set.
+- **Rules stay in charge**: the exact checks on what the user published are never overridden by a model; models only decide what the rules cannot.
+- **Cheap feedback**: users give one click per match, not a form.
+- **Cost per match**: models run on the small candidate set, never on every job and every profile.
+
+## Architecture
+
+<LayerDiagram
+  title="10xJobs quality loop"
+  desc="Matching: a typed job goes through the segment lookup and the exact check on every answer and the tech stack; a decision model only handles the cases the rules cannot settle. Feedback: users mark each match Applied, Not for me or Expired, stored as labelled events with the job, the profile and the model version. Testing: those labels and hand-checked posts form an evaluation set that scores extraction field by field and matching decision by decision. Integration: a new prompt or decision model runs on the evaluation set and alongside the current one before it replaces it."
+  layers={[
+    { caption: '1 · Matching', nodes: [{ label: 'Exact check', sub: 'answers · tech stack' }, { label: 'Decision model', sub: 'only what rules cannot settle', accent: true }, { label: 'Matches' }] },
+    { caption: '2 · Feedback', nodes: [{ label: 'Applied · Not for me · Expired', sub: 'one click per match' }, { label: 'Labelled events', sub: 'job · profile · version' }] },
+    { caption: '3 · Testing', nodes: [{ label: 'Evaluation set', sub: 'real posts · expected fields', accent: true }, { label: 'Scores', sub: 'per field · per decision' }] },
+    { caption: '4 · Integration', nodes: [{ label: 'Candidate version', sub: 'prompt · model · rule' }, { label: 'Side-by-side run', sub: 'against current' }, { label: 'Promote or reject' }] },
+  ]}
+/>
+
+<Gallery items={props.media} />
+
+## Matching
+
+Matching has two layers. The [segmentation](/projects/10xjobs-search) and the exact check decide everything that can be decided from the typed record: a job that breaks an answer on the profile or needs tech outside the rated stack is dropped, with no model involved. What is left are the cases rules cannot settle, mainly posts where a field the profile cares about is "Not stated", and fit beyond the hard filters. Those go to a decision model, which returns a typed decision with its reason, validated like every other model output before it is stored.
+
+## Continuous feedback
+
+Each match shows three buttons: **Applied**, **Not for me** and **Expired**. They mean different things, so they are stored and used differently:
+
+- **Applied** is a positive label for that job and that profile.
+- **Not for me** is a negative label: the rules let the job through, but the user disagrees. These are the most useful events, because they point at a profile answer that is too loose, a field extracted wrong, or a decision the model got wrong.
+- **Expired** says nothing about fit; it is a freshness signal about the source and how fast posts close, and it is kept out of the match labels.
+
+Every event is stored with the job, the profile, and the version of the prompt and model that produced the match, so a bad decision can be traced back to the exact step that made it.
+
+## Testing the extraction pipeline
+
+The extraction step is tested like code. An evaluation set built from the pipeline's own output, real posts with their expected fields checked by hand, is run on every change to the prompt, the schema or the model:
+
+- **Scored per field**, not per post: seniority, arrangement, places, contract, salary and stack each get their own accuracy, so a change that fixes salaries but breaks seniority is visible.
+- **"Not stated" is tested both ways**: a field the post does state but the model missed, and a field the model filled although the post never states it. The second is worse, because an invented fact creates false matches, so it is tracked on its own.
+- **Schema failures count**: output that fails validation is a failed case, not a skipped one.
+- **The set grows from feedback**: posts behind a "Not for me" are checked, and when the cause is a wrong field, the post joins the evaluation set as a new case.
+
+The goal is that the LLM follows one defined reasoning approach when it reads a job description, and that its accuracy is a number, not an impression.
+
+## Integrating the decision models
+
+1. **Behind one interface.** The matcher calls a decision step with a typed input and gets a typed decision back. Rules, an LLM or a trained model can sit behind it without the matcher changing.
+2. **Rules first, model last.** The model only sees the candidates the exact check let through and could not settle, which keeps it cheap and keeps it from overriding what the user published.
+3. **Versioned decisions.** Every decision is stored with the model and prompt version that made it, so feedback and test scores always point to a version.
+4. **Side by side before switching.** A new version runs on the evaluation set and alongside the current one on live candidates; it replaces the current version only if it scores at least as well, and the switch is one setting to roll back.
