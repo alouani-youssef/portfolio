@@ -71,6 +71,7 @@ const TOP = [
   ['osoul-recommendations', ['recsys']],
   ['ai-stones', ['agentic']],
   ['osoul-server-side-tracking', ['etl', 'backend']],
+  ['translator', ['nlp']],
   ['sowtek-omnichannel-chat', ['backend']],
   ['finamaze-migration', ['backend']],
   ['chatbots', ['nlp']],
@@ -195,27 +196,34 @@ it('image counts match the media plan (projects without screenshots show their c
   expect(count('customer-voice')).toBe(1);
   expect(count('ai-stones')).toBe(1);
   expect(count('archio')).toBe(1);
+  expect(count('translator')).toBe(1);
   expect(count('finamaze-kyc')).toBe(2);
 });
 
 it('open-source case studies link their repositories and the open-source page links back', () => {
   expect(readHtml('/projects/ai-stones').querySelector('a[href="https://github.com/alouani-youssef/stones"]')).not.toBeNull();
   expect(readHtml('/projects/archio').querySelector('a[href="https://github.com/alouani-youssef/archio"]')).not.toBeNull();
+  expect(readHtml('/projects/translator').querySelector('a[href="https://github.com/alouani-youssef/translator"]')).not.toBeNull();
   const oss = readHtml('/open-source');
   expect(oss.querySelector('#ai-stones a[href="/projects/ai-stones"]')).not.toBeNull();
   expect(oss.querySelector('#archio a[href="/projects/archio"]')).not.toBeNull();
+  expect(oss.querySelector('#translator a[href="/projects/translator"]')).not.toBeNull();
 });
 
-it('archio presents the HA cluster and Docling semantic search as built, matching its open-source card', () => {
+it('archio presents what the repository ships, with multi-node HA as the next milestone', () => {
   const doc = readHtml('/projects/archio');
-  const h3 = doc.querySelectorAll('main h3').map((h) => h.text.trim());
-  expect(h3.some((h) => /^What.s next$/.test(h))).toBe(false);
   const text = doc.querySelector('main')!.text;
-  expect(text).toMatch(/multi-node/i);
-  expect(text).toMatch(/Docling/);
+  for (const phase of ['Deduplication', 'Conversion', 'Quality', 'Embedding', 'Indexing']) expect(text).toContain(phase);
+  expect(text).toMatch(/single node today/);
+  expect(text).toMatch(/multi-node cluster .* next milestone/);
   const svg = doc.querySelector('svg[role="img"]')!.text;
   expect(svg).toMatch(/Docling/);
-  expect(svg).toMatch(/Cluster/i);
+  expect(svg).not.toMatch(/Node 2|replica/i);
+});
+
+it('translator documents its cache tiers, routing and known limits', () => {
+  const text = readHtml('/projects/translator').querySelector('main')!.text;
+  for (const s of ['Exact', 'Normalized', 'Semantic', 'NLLB-200', 'multilingual-e5', 'Known limits']) expect(text).toContain(s);
 });
 
 it('marks Arabic text with lang="ar" and dir="rtl" (Review Focus 3)', () => {

@@ -3,41 +3,44 @@
   name: AI Stones
   order: 1
   related: en/ai-stones
-  pitch: "An AI harness for Claude Code: Markdown skills, guardrail hooks and JSON settings that protect and improve how the model operates."
+  pitch: "A project-aware harness for Claude Code: guardrail hooks, on-demand skills and settings generated from the detected stack."
   languages: [Markdown, JSON, Hook scripts]
   license: MIT
   repos: [{ label: GitHub, url: "https://github.com/alouani-youssef/stones" }]
   links: [{ label: npm, url: "https://www.npmjs.com/package/ai-stones" }]
   highlights:
-    - "Guardrail hooks: access guard, blocked rm, atomic commits, and a gate that holds merges and publishes until local CI passes."
-    - "24 skills that load only when a task needs them, from test-first development to system prompts and golden sets."
-    - "Installed per project with npx ai-stones init, tailored to the detected stack; MIT on npm."
+    - "13 hooks on Claude Code's tool calls: an access guard, blocked rm, one-zone commits, and a gate that holds merges and publishes until local CI passes."
+    - "44 skills that load only when a task needs them, from test-first development to golden sets and LLM evals."
+    - "Project tools for quality checks, local GitHub Actions runs, PR drafts and KPI scorecards per task."
+    - "Installed per project with npx ai-stones init and safe to re-run: edited files are kept and reported."
 - id: archio
   logo: ../assets/oss/archio/logo.jpeg
   name: archio
   order: 2
   related: en/archio
-  pitch: "Object storage in Go with a multi-node, high-availability cluster and semantic search over stored files, built on Docling."
+  pitch: "Object storage in Go with immutable versions, a Docling processing pipeline and semantic search over stored documents."
   languages: [Go]
   license: Apache-2.0
   repos: [{ label: GitHub, url: "https://github.com/alouani-youssef/archio" }]
   highlights:
-    - "File processing, storage and delivery optimisation."
-    - "Multi-node cluster setup for high availability."
-    - "Semantic search over documents, built on Docling."
+    - "Immutable versions, each with one public, cacheable read URL; API keys scoped to a single bucket."
+    - "Five-phase worker on RabbitMQ: deduplication, Docling conversion, a chunk quality filter, embeddings and TF-IDF indexing."
+    - "Semantic search on pgvector with lexical re-ranking, relevance feedback, and precision@k and MRR metrics."
+    - "Next milestone: a multi-node cluster for high availability."
 - id: translator
   logo: ../assets/oss/translator/logo.jpeg
   name: translator
   order: 3
-  pitch: "Low-cost, context-aware translation: NLLB-200 for simple text, an LLM above a complexity threshold, behind a three-tier cache."
+  related: en/translator
+  pitch: "Low-cost, context-aware translation: a three-tier cache first, then NLLB-200 for simple text or an LLM for complex and brand text."
   languages: [Python]
   license: Apache-2.0
   repos: [{ label: GitHub, url: "https://github.com/alouani-youssef/translator" }]
   highlights:
-    - "FastAPI service routing between NLLB-200 3.3B and an LLM (Gemini, Ollama or OpenRouter) by complexity."
-    - "Exact, normalized and semantic cache on PostgreSQL with pgvector."
-    - "Semantic search exposed to the LLM as a tool that fetches validated translation examples, lifting domain accuracy even with local LLMs."
-    - "multilingual-e5 quality scoring; S3/MinIO JSON documents."
+    - "FastAPI service for English to and from French, Spanish, Arabic and Chinese, routing each string to NLLB-200 3.3B or an LLM (Gemini, Ollama, OpenRouter) by complexity."
+    - "Exact, normalized and semantic cache on PostgreSQL with pgvector, guarded by trust, entity and negation checks."
+    - "Similar stored translations retrieved as LLM prompt examples; each new result scored with multilingual-e5."
+    - "Translates JSON documents and S3/MinIO buckets node by node, keeping their structure."
 - id: pg-inspector
   logo: ../assets/oss/pg-inspector/logo.jpg
   media:

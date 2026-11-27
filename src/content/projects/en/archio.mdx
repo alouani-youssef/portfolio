@@ -1,6 +1,6 @@
 ---
 title: "archio: object storage in Go"
-summary: Object storage in Go with a multi-node, high-availability cluster and semantic search over stored files, built on Docling.
+summary: Object storage in Go with immutable versions, a Docling processing pipeline and semantic search with measured relevance. Multi-node high availability is the next milestone.
 area: backend
 kind: open-source
 focus: [backend]
@@ -8,26 +8,28 @@ status: in-progress
 featured: false
 confidentiality: public
 order: 5
-skills: [go, postgresql, pgvector, docling, semantic-search, redis, rabbitmq, object-storage, docker-compose]
+skills: [go, postgresql, pgvector, docling, semantic-search, embeddings, rabbitmq, redis, object-storage, docker-compose]
 links: { repo: "https://github.com/alouani-youssef/archio" }
 cover: ../../../assets/projects/covers/archio.jpg
 coverAlt: "Archio logo: Efficient Store"
-updatedAt: 2026-11-19
+updatedAt: 2026-11-27
 ---
 import ArchioDiagram from '../../../components/diagrams/ArchioDiagram.astro';
 
 ## Problem
 
-archio started as a way to understand object storage from the inside: how files are processed and stored, how delivery is optimised, and what it takes to run storage on several nodes for high availability. Rather than reading about S3, it builds a storage service small enough to reason about end to end.
+archio started as a way to understand object storage from the inside: how files are processed and stored, how delivery is optimised, and what it takes to run storage on several nodes. Instead of reading about S3, I am building a storage service small enough to reason about end to end.
+
+Storing bytes turned out to be the easy half. The harder half is making stored documents useful: converting them to text, keeping the junk out, and finding them by what they say. archio now runs every upload through a processing pipeline and serves semantic search over the result, with feedback and metrics to show whether that search is any good.
 
 ## Constraints
 
-- **Plain HTTP and JSON**: a REST API with no visual interface, deliberately not S3-compatible.
-- **Never lose a version**: every upload creates a new immutable version.
-- **Tenant isolation**: keys belong to one group and must never see another group's buckets.
-- **Shareable reads**: a version must be downloadable without a key, without exposing anything else.
-- **Survive a node**: storage has to keep serving when one node goes down.
-- **Find files by meaning**: stored documents should be searchable by what they say, not only by key.
+- **Plain HTTP and JSON.** A REST API with no visual interface, deliberately not S3-compatible.
+- **Never lose a version.** Every upload creates a new immutable version.
+- **Tenant isolation.** A key must never see, or confirm the existence of, another tenant's data.
+- **Shareable reads.** A version must be downloadable without a key, without exposing anything else.
+- **Processing must survive outages.** If the document converter or the embeddings server is down, documents wait; they never fail because of it.
+- **Find files by meaning, and prove it.** Stored documents should be searchable by what they say, and search quality has to be measurable.
 
 ## Architecture
 
@@ -39,26 +41,46 @@ archio started as a way to understand object storage from the inside: how files 
 ```mermaid
 flowchart TB
   admin[Admin · HTTP Basic] --> api[Go REST API]
-  apps[Apps · group API keys] --> api
+  apps[Apps · bucket API keys] --> api
   pub[Public read URLs] --> api
   api --> bytes[Object bytes · STORAGE_PATH]
   api --> pg[(PostgreSQL · Ent · pgvector)]
   api --> redis[(Redis)]
-  api -.-> mq[RabbitMQ · object.version.created]
-  mq --> docling[Docling extraction · embeddings]
-  docling --> pg
-  api --- cluster[Multi-node cluster · replicated object bytes]
+  api -.-> mq[RabbitMQ · archio.events]
+  mq --> dedup[Deduplication] --> conv[Conversion · docling-serve] --> quality[Quality filter] --> embed[Embedding · TEI] --> index[Indexing · TF-IDF counts]
+  conv & quality & embed & index --> pg
 ```
 
 </details>
 
 </ArchioDiagram>
 
-Admin endpoints manage groups and API keys with HTTP Basic auth; the plaintext key is shown only once. Every other endpoint takes a group-scoped Bearer key: buckets, uploads, listings with prefix and cursor, and version history. The only public route is `GET /v1/objects/{versionId}`, which serves one version with `Range` and `If-None-Match` support. After each upload, archio publishes `object.version.created` on a durable RabbitMQ topic exchange. Documents are processed with Docling, and their embeddings are stored in PostgreSQL with pgvector, which makes stored files searchable by meaning. Object bytes are replicated across the nodes of a multi-node cluster for high availability. `/health` reports readiness of PostgreSQL, Redis and RabbitMQ without leaking connection errors.
+archio runs as two processes built from one image: the **API** and a background **worker**.
+
+**API and access.** Admin endpoints use HTTP Basic auth to manage groups, buckets and API keys; a key's plaintext is shown only once and stored as a SHA-256 hash. Every other endpoint takes a Bearer key scoped to exactly one bucket, which covers uploads, listings, versions, deletes, search, feedback and search metrics in that bucket. The only public route is `GET /v1/objects/{versionId}`, which serves one version with `Range` and `If-None-Match` support. `/health` reports the readiness of PostgreSQL, Redis and RabbitMQ without leaking connection errors.
+
+**Processing pipeline.** After each upload, the API publishes `object.version.created` on the durable topic exchange `archio.events`. The worker runs every new version through five phases:
+
+1. **Deduplication** skips a version whose SHA-256 and size match a completed version in the same bucket.
+2. **Conversion** sends the bytes to docling-serve and stores the document as Markdown, retrieval chunks from Docling's hybrid chunker, and schema.org metadata (title, page count, format, word count). It handles PDF, DOCX, PPTX, XLSX, HTML, Markdown, CSV, AsciiDoc and common image formats.
+3. **Quality** runs a deterministic, rule-based filter over the chunks and marks each one `accepted`, `flagged` or `rejected`, recording every rule it failed with the measured value and the threshold. Page numbers, isolated timestamps, repeated headers and footers, and OCR debris are rejected.
+4. **Embedding** turns accepted and flagged chunks into 768-dimension vectors with IBM's `granite-embedding-278m-multilingual`, served by text-embeddings-inference, in batches committed one transaction at a time.
+5. **Indexing** counts each searchable chunk's terms for lexical re-ranking, incrementally per bucket.
+
+A `version_processing` row, created in the same transaction as the version, is the source of truth for each version's phase, status, attempts and lease. Each phase has its own RabbitMQ work queue, delayed-retry queues (5 s, 30 s, 2 min by default) and dead-letter queue, so the management UI shows which phase each version is in and which phase is failing.
+
+**Search.** `GET /v1/search` embeds the query, finds candidate chunks through an HNSW index on pgvector, re-ranks them with TF-IDF over the query's terms, and drops hits below a cosine-similarity cutoff (0.6 by default). Filters cover content type and metadata such as page count. When an index scan returns fewer hits than requested, the search runs once more without the index, so a short result is always complete. Each response explains an empty result: nothing searchable yet, no text in the current versions, or every match under the cutoff. Callers rate results, and `search-metrics` reports precision at 1, 3, 5 and 10, mean reciprocal rank, zero-result searches and p50/p95 query latency.
+
+### What is not built yet
+
+archio runs on a single node today. A multi-node cluster that replicates object bytes for high availability is the next milestone and the last of the project's original goals.
 
 ## Key decisions
 
 1. **Immutable versions with one read URL each.** Mutable objects make caching and sharing ambiguous. Every upload is a new version with exactly one public URL, so a shared link always returns the same bytes and can be cached forever.
-2. **Cross-group access returns 404, not 403.** A 403 would confirm that another group's bucket exists. Answering 404 keeps tenants invisible to each other.
-3. **Events instead of synchronous side effects.** Text extraction, indexing and replication should not slow uploads down. Publishing `object.version.created` lets them run after the upload returns, without the API waiting on them.
-4. **Semantic search in the database that already holds the metadata.** A separate vector store would add another system to run and keep in sync. Storing Docling-derived embeddings in PostgreSQL with pgvector keeps search next to the version records it points to.
+2. **One key per bucket, and 404 for everything else.** An earlier design had a group key for uploads and a separate search key, so callers needed two credentials for one set of documents. One bucket-scoped key replaced both. Any other bucket, even in the same group, answers 404 rather than 403, because a 403 would confirm that the bucket exists.
+3. **State in PostgreSQL, delivery in RabbitMQ.** The table decides whether work still needs doing, so redeliveries and replays are harmless. RabbitMQ guarantees delivery and handles retries and parking. Delayed retries were chosen over immediate requeues, which would burn every attempt within seconds of an outage. When docling or the embeddings server is unreachable, the version is handed back without spending an attempt.
+4. **Filter chunks before embedding them.** A short junk chunk sits close to many queries in embedding space and can outrank real passages. The quality filter is rule-based so the same input always gets the same verdict, and every verdict keeps its reasons so thresholds can be tuned with evidence. Flagged chunks stay searchable, and a single short caption is kept, so an image with a caption can still be found.
+5. **Store counts, not weights.** Embedding similarity misses exact wording, so a lexical re-ranker reorders the vector candidates. TF-IDF weights would go stale as a bucket grows. Storing raw term counts, and deriving the weights at query time for the query's terms only, means indexing a version adds only its own counts and deleting one subtracts only its own.
+6. **Deduplicate within a bucket only.** Matching duplicates across buckets would leak whether another tenant stored the same content. Duplicate bytes stay on disk, and a duplicate's search hits resolve to the original.
+7. **Search in the database that already holds the metadata.** A separate vector store would be another system to run and keep in sync. Embeddings live in PostgreSQL with pgvector, next to the versions, chunks and metadata they point to, so filters and vector search run in one query.

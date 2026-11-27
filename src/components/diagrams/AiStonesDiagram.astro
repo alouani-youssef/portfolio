@@ -3,12 +3,12 @@ import LayerDiagram from './LayerDiagram.astro';
 ---
 <LayerDiagram
   title="AI Stones: an AI harness for Claude Code"
-  desc="Claude Code runs inside a harness of hooks (protection: access guard, blocked rm, atomic commits, workflows gate; quality: complexity, naming, format; memory: history and code graph), Markdown skills and JSON settings. ai-stones init detects the stack (languages, frameworks, package manager, commands, conventions), asks for the context it cannot infer, then installs only the selected setup: AGENT.md and CLAUDE.md, .mcp.json, and .claude/ with settings, hooks, skills, commands and tools. stones.json records answers and file hashes so re-runs update unedited files and preserve edited ones."
+  desc="Claude Code runs inside a harness of 13 hooks (protection: access guard, blocked rm, atomic commits, workflows gate; process: assumptions, testing, 4D; quality: naming, format, complexity, dev container; memory: history and code graph), 44 Markdown skills loaded on demand, project tools and JSON settings. ai-stones init detects the stack (languages, frameworks, package manager, commands, conventions), asks for the context it cannot infer, then installs only the selected setup: AGENT.md and CLAUDE.md, .mcp.json, and .claude/ with settings, hooks, skills, commands and tools. stones.json records answers and file hashes so re-runs update unedited files and preserve edited ones."
   layers={[
     { caption: 'Model', nodes: [{ label: 'Claude Code session', sub: 'tool calls · edits · commands' }] },
-    { caption: 'Hooks', nodes: [{ label: 'Protection', sub: 'access · rm · CI gate', accent: true }, { label: 'Quality', sub: 'complexity · naming' }, { label: 'Memory', sub: 'history · code graph' }] },
-    { caption: 'Knowledge', nodes: [{ label: 'Skills', sub: '24 Markdown guides' }, { label: 'Settings', sub: 'JSON permissions · MCP' }, { label: 'AGENT.md', sub: 'project brief' }] },
-    { caption: 'Install', nodes: [{ label: 'npx ai-stones init', sub: 'detect stack · ask · install selected', accent: true }] },
+    { caption: '13 hooks', nodes: [{ label: 'Protection', sub: 'access · rm · CI gate', accent: true }, { label: 'Process', sub: 'assumptions · tests' }, { label: 'Quality', sub: 'naming · format' }, { label: 'Memory', sub: 'history · graph' }] },
+    { caption: 'Knowledge and tools', nodes: [{ label: 'Skills', sub: '44, on demand' }, { label: 'Project tools', sub: 'local CI · PR drafts' }, { label: 'AGENT.md', sub: 'project brief' }] },
+    { caption: 'Install', nodes: [{ label: 'npx ai-stones init', sub: 'detect · ask · install', accent: true }] },
   ]}
   side={{ label: 'stones.json', sub: 'answers · file hashes', layer: 3 }}
 >

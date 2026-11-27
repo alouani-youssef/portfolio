@@ -25,8 +25,8 @@ describe('project structure', () => {
   it('nests one level only: every parent is top-level', () => {
     for (const id of ids) if (fm[id].parent) expect(fm[fm[id].parent!.replace(/^en\//, '')].focus, id).toBeTruthy();
   });
-  it('has 13 top-level case studies and 8 deep dives', () => {
-    expect(ids.filter((id) => fm[id].focus)).toHaveLength(13);
+  it('has 14 top-level case studies and 8 deep dives', () => {
+    expect(ids.filter((id) => fm[id].focus)).toHaveLength(14);
     expect(ids.filter((id) => fm[id].parent)).toHaveLength(8);
   });
   it('features Osoul, Saudi STT and Customer Voice', () => {

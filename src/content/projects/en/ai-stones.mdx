@@ -1,6 +1,6 @@
 ---
 title: "AI Stones: an AI harness for Claude Code"
-summary: Markdown skills, guardrail hooks and JSON settings that protect and improve how Claude Code operates in a project, installed per project and safe to re-run.
+summary: A project-aware harness for Claude Code. It detects the stack, then installs guardrail hooks, on-demand skills and tailored settings, and stays safe to re-run.
 area: ai
 kind: open-source
 focus: [agentic]
@@ -15,25 +15,29 @@ links:
     demo: "https://www.npmjs.com/package/ai-stones",
   }
 metrics:
-  - { label: "Latest version on npm", value: "3.2.0", placeholder: false }
+  - { label: "Latest version on npm", value: "3.3.0", context: "npm registry, 27 Nov 2026", placeholder: false }
+  - { label: "Skills in the catalog", value: "44", context: "3 core skills in every setup; the rest offered by stack and task", placeholder: false }
+  - { label: "Hooks", value: "13", context: "8 on by default, 5 opt-in", placeholder: false }
 cover: ../../../assets/projects/covers/ai-stones.png
 coverAlt: "AI Stones logo: a blue shield with a road"
-updatedAt: 2026-11-19
+updatedAt: 2026-11-27
 ---
 
 import AiStonesDiagram from "../../../components/diagrams/AiStonesDiagram.astro";
 
 ## Problem
 
-A coding agent working in a real repository has two operational problems. It can do damage: delete files, touch what it shouldn't, commit half-finished work, merge or publish code that never passed CI. And it works below its best: without the project's commands, conventions and guidance, every session rediscovers how to build and test, and drifts from how the team writes code. AI Stones is a harness around the model that handles both: hooks that protect, skills and settings that improve, installed per project with one command, `npx ai-stones init`.
+A coding agent working in a real repository fails in two ways. It can do damage: touch files outside the project, read secrets, delete files, mix unrelated changes in one commit, or merge and publish code that never passed CI. And it works below its best: without the project's commands, conventions and decisions, every session rediscovers how to build and test, and drifts from how the team writes code.
+
+I built AI Stones to handle both. It is a harness around the model: hooks that enforce rules on every tool call, skills that carry engineering guidance, and settings generated from the project itself. One command, `npx ai-stones init`, detects the stack and installs a setup tailored to it. Each piece of the harness is a "stone": a hook, a skill, a tool, a slash command, a plugin or an MCP server.
 
 ## Constraints
 
-- **Any stack**: it has to read what the project already is (languages, frameworks, package manager, monorepo tooling, test, lint, typecheck and build commands, formatters, commit style), not assume one.
-- **Never clobber people's work**: teams edit generated files; a re-run must not overwrite them silently.
-- **Small context**: everything loaded on every prompt costs tokens, so most guidance has to load only when a task needs it.
-- **Guardrails without friction**: protections must stop real damage without blocking normal work, or people turn them off.
-- **Zero install**: the installer runs with `npx`, with no registry token.
+- **Any stack.** It has to read what the project already is: languages, frameworks, package manager, monorepo tooling, the test, lint, typecheck and build commands, formatters and commit style. It cannot assume one.
+- **Never clobber people's work.** Teams edit the generated files, so a re-run must not overwrite them silently.
+- **Small context.** Anything loaded on every prompt costs tokens, so most guidance has to load only when a task needs it.
+- **Guardrails without friction.** Protections have to stop real damage without blocking normal work. If they get in the way, people turn them off.
+- **Zero install.** The installer runs with `npx` on Node.js 22.13 or newer, with no registry token.
 
 ## Architecture
 
@@ -44,13 +48,14 @@ A coding agent working in a real repository has two operational problems. It can
 
 ```mermaid
 flowchart TB
-  session[Claude Code session] --> protect[Protection hooks · access guard, rm, atomic commits, CI gate]
-  session --> quality[Quality hooks · complexity, naming, format]
+  session[Claude Code session] --> protect[Protection hooks · access guard, rm, atomicity, workflows gate]
+  session --> process[Process hooks · assumptions, testing, 4D]
+  session --> quality[Quality hooks · naming, format, complexity, dev container]
   session --> memory[Memory hooks · history, code graph]
-  session --> skills[Skills · 24 Markdown guides]
-  session --> settings[Settings · JSON permissions, MCP]
+  session --> skills[Skills · 44, loaded on demand]
+  session --> tools[Project tools · quality check, local CI, PR drafts, task board]
   session --> brief[AGENT.md · project brief]
-  init[npx ai-stones init] --> protect & quality & memory & skills & settings & brief
+  init[npx ai-stones init] --> protect & process & quality & memory & skills & tools & brief
   init -.-> state[stones.json · answers and file hashes]
 ```
 
@@ -58,13 +63,24 @@ flowchart TB
 
 </AiStonesDiagram>
 
-The harness is mostly text and configuration: 24 skills written in Markdown, JSON settings and permissions, and 13 small hook scripts that Claude Code runs around its tool calls. The hooks fall into three groups. **Protection**: an access guard, a block on `rm`, atomic-commit protection, and a workflows gate. **Quality**: complexity, naming and formatting checks. **Memory**: session history and a code graph.
+`init` works in three steps. It **detects** the stack (`npx ai-stones detect` prints the result as JSON). It **asks** only for what it cannot infer: the project's purpose, the role of each top-level folder, architecture and design patterns, security conventions, branching and TDD preferences, and which hooks, skills, plugins and MCP servers to include. Detected values become the defaults. Then it **installs** only what was selected: a short `AGENT.md` brief imported by `CLAUDE.md`, a `.mcp.json`, and a `.claude/` directory with settings, hooks, skills, slash commands, project tools and `stones.json`. `--dry-run` previews every change before anything is written.
 
-`init` detects the stack first (`npx ai-stones detect` prints it as JSON), asks only for what it cannot infer, such as purpose, architecture, security conventions, branching and TDD preferences, and which hooks, skills, plugins and MCP servers to include, then installs only what was selected: a short `AGENT.md` brief imported by `CLAUDE.md`, `.mcp.json`, and `.claude/` with settings, hooks, skills, slash commands such as `/roadmap`, and project tools.
+**Hooks** run on every matching tool call, so they enforce a rule instead of suggesting one. There are 13 in four groups:
+
+- **Protection** (on by default): `access_guard` blocks paths outside the project root, secrets and `git push`; `block-rm` blocks `rm`; `atomicity` keeps each commit to one zone and moves migrations, dependency changes and external calls onto their own specced branch; `workflows` blocks merges, package publishes, releases and tag pushes until the GitHub workflows have passed locally with act for the current code.
+- **Process**: `assumptions` (on by default) blocks a plan until every assumption in its spec is confirmed or denied. `testing` and `four-d` are opt-in.
+- **Quality**: `naming`, `format` and `devcontainer` are on by default; `complexity` flags functions an edit pushed over SonarQube's cognitive-complexity limit and is opt-in.
+- **Memory** (opt-in): `history` logs sessions to a local, git-ignored SQLite database, and `graph` gives Claude a file's purpose and links before it reads the file.
+
+**Skills** are Markdown guides in `.claude/skills/`. Claude loads one only when its task comes up, so an installed skill costs nothing until it is needed. The catalog has 44, in seven groups: three core skills installed in every setup (`anti-slop`, `git-hooks`, `github-actions`), then workflow and process, code design, testing and verification, metrics, stack-specific skills (FastAPI, OpenTelemetry, PostHog, TypeScript lint rules), and LLM-application skills such as `prompts`, `golden-set`, `deepeval` and `giskard`, offered when the project uses an LLM SDK.
+
+**Project tools** in `.claude/tools/` close the loop: `quality-check.mjs` runs the project's gates, `workflows.mjs` and `ci-local.sh` run the GitHub workflows locally, `create-pr.mjs` drafts a pull request from what the branch recorded, and `evaluation.mjs` scores a task against the KPIs written into its plan. The task board refuses to mark a categorised task done until its scorecard passes. Two slash commands, `/roadmap` and `/github-setup`, start guided sessions that write `ROADMAP.md`, git hooks, workflows and issue and PR templates.
 
 ## Key decisions
 
-1. **Guides as skills, not one big prompt.** Putting every guide in `CLAUDE.md` would load all of it on every prompt. `CLAUDE.md` imports a short `AGENT.md`; the rest is installed as Claude Code skills, whose full instructions load only when a task matches.
-2. **Safe to re-run, by hashing what it wrote.** Overwriting on every run would destroy edits; refusing to touch existing files would freeze the setup. `stones.json` stores the answers and a hash of every installed file, so a re-run updates unedited files, preserves and reports edited ones, and merges settings. `--force` is the explicit opt-out.
-3. **Settings from the actual project.** Permissions and sandbox domains follow the detected commands and ecosystems, and framework plugins are offered only when relevant, instead of a permissive default that fits nobody.
-4. **Guardrails on by default, process opt-in.** Lightweight guardrails, atomic-commit protection and a workflows hook are selected by default. That hook blocks merges, package publishes and releases until a full local CI run has passed for the current code. Heavier process gates, history recording and the code graph are opt-in.
+1. **Guides as skills, not one big prompt.** Putting every guide in `CLAUDE.md` would load all of it on every prompt. `CLAUDE.md` imports a short `AGENT.md` instead, and the rest ships as skills whose full instructions load only when a task matches. This is what lets the catalog grow to 44 skills without growing the context.
+2. **Rules as hooks, not instructions.** A rule written in a prompt is a suggestion the model can skip. The rules that prevent damage (paths, secrets, `rm`, commit scope, the CI gate) run as hooks on the tool calls themselves, so they hold even when the model ignores its guidance.
+3. **Safe to re-run, by hashing what it wrote.** Overwriting on every run would destroy edits, and refusing to touch existing files would freeze the setup. `stones.json` stores the answers and a hash of every installed file. A re-run updates unedited files, preserves and reports edited ones, and merges settings; previous answers become the defaults. `--force` is the explicit opt-out.
+4. **Settings from the actual project.** Permissions and sandbox domains follow the detected commands and ecosystems. Framework plugins and pattern skills are offered only when relevant: a UI that uses `posthog-js` gets the PostHog skills, and a project that uses `@sentry/*` gets the Sentry plugin. A permissive default would fit nobody.
+5. **A gate on the current code, not the last run.** The workflows gate records a passing run for `HEAD` plus any uncommitted changes. Any later edit makes the record stale, and a run of a single job or workflow is recorded but does not unlock the gate.
+6. **Guardrails on by default, heavy process opt-in.** Protection hooks, the assumptions gate and the CI gate are on by default because they stop real damage at low cost. The testing gate, the complexity check, context added to every prompt, history recording and the code graph cost more per session, so each project opts in.

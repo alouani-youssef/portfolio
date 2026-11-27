@@ -3,14 +3,14 @@ import LayerDiagram from './LayerDiagram.astro';
 ---
 <LayerDiagram
   title="translator: low-cost, context-aware translation"
-  desc="A client sends text to a FastAPI service. A three-tier cache on PostgreSQL with pgvector answers first: exact, normalized, then semantic matches. On a miss, the service routes by complexity: simple text goes to NLLB-200 3.3B, and text above the complexity threshold goes to an LLM (Gemini, Ollama or OpenRouter). The LLM can call semantic search as a tool to fetch validated translation examples. multilingual-e5 scores quality, and results are kept as JSON documents in S3 or MinIO."
+  desc="A client sends text, a JSON document or an S3/MinIO bucket to a FastAPI service. A three-tier cache on PostgreSQL with pgvector answers first: exact, normalized with Duckling entity placeholders, then semantic, guarded by trust, entity and negation checks. On a miss, the service scores complexity: simple text goes to NLLB-200 3.3B running locally, and text at or above the threshold, or matching brand vocabulary, goes to an LLM (Gemini, Ollama or OpenRouter) with similar stored translations added as prompt examples. multilingual-e5 scores each new translation, which is stored for later cache hits."
   layers={[
-    { caption: 'Request', nodes: [{ label: 'FastAPI service', sub: 'translate · score', accent: true }] },
-    { caption: 'Three-tier cache', nodes: [{ label: 'Exact' }, { label: 'Normalized' }, { label: 'Semantic', sub: 'PostgreSQL · pgvector' }] },
-    { caption: 'Routed by complexity', nodes: [{ label: 'NLLB-200 3.3B', sub: 'simple text' }, { label: 'LLM', sub: 'Gemini · Ollama · OpenRouter', accent: true }] },
-    { caption: 'Quality and storage', nodes: [{ label: 'multilingual-e5', sub: 'quality score' }, { label: 'S3 / MinIO', sub: 'JSON documents' }] },
+    { caption: 'Request', nodes: [{ label: 'FastAPI service', sub: 'text · JSON · S3 buckets', accent: true }] },
+    { caption: 'Three-tier cache', nodes: [{ label: 'Exact', sub: 'text hash' }, { label: 'Normalized', sub: 'Duckling entities' }, { label: 'Semantic', sub: 'pgvector · ≤ 0.02' }] },
+    { caption: 'Routed by complexity', nodes: [{ label: 'NLLB-200 3.3B', sub: 'simple text · local' }, { label: 'LLM', sub: 'Gemini · Ollama · OpenRouter', accent: true }] },
+    { caption: 'Score and store', nodes: [{ label: 'multilingual-e5', sub: 'quality score' }, { label: 'PostgreSQL', sub: 'translations · embeddings' }] },
   ]}
-  side={{ label: 'Example search', sub: 'validated translations, as an LLM tool', layer: 2 }}
+  side={{ label: 'Example retrieval', sub: 'similar translations in the prompt', layer: 2 }}
 >
   <slot />
 </LayerDiagram>

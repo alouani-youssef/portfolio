@@ -3,14 +3,13 @@ import LayerDiagram from './LayerDiagram.astro';
 ---
 <LayerDiagram
   title="archio object storage"
-  desc="Clients call a Go JSON REST API running on a multi-node, high-availability cluster. Admin endpoints use HTTP Basic auth; every other endpoint uses a group-scoped API key, except public read URLs for a single object version. Object bytes go to the storage path; metadata, versions and keys live in PostgreSQL with pgvector enabled; Redis is connected and health-checked, reserved for caching; RabbitMQ receives object.version.created events, which drive Docling text extraction; embeddings are stored with pgvector for semantic search."
+  desc="Clients call a Go JSON REST API. Admin endpoints use HTTP Basic auth; every other endpoint uses an API key scoped to one bucket, except public read URLs for a single object version. Object bytes go to the storage path; versions, chunks, metadata and embeddings live in PostgreSQL with pgvector; Redis is connected and health-checked. After each upload the API publishes object.version.created to RabbitMQ, and a worker runs five phases with their own queues: deduplication, Docling conversion, a rule-based chunk quality filter, embedding through a text-embeddings server, and TF-IDF indexing for search re-ranking. Multi-node high availability is the next milestone."
   layers={[
-    { caption: 'Clients', nodes: [{ label: 'Admin', sub: 'HTTP Basic' }, { label: 'Apps', sub: 'group API keys' }, { label: 'Public read URLs', sub: 'one version each' }] },
-    { caption: 'API', nodes: [{ label: 'Go REST API', sub: 'buckets · immutable versions', accent: true }] },
-    { caption: 'Cluster', nodes: [{ label: 'Node 1', sub: 'object bytes' }, { label: 'Node 2', sub: 'replica' }, { label: 'Node n', sub: 'replica' }] },
-    { caption: 'Data and search', nodes: [{ label: 'PostgreSQL', sub: 'Ent · pgvector' }, { label: 'Docling', sub: 'extraction · embeddings', accent: true }, { label: 'Redis' }] },
+    { caption: 'Clients', nodes: [{ label: 'Admin', sub: 'HTTP Basic' }, { label: 'Apps', sub: 'bucket API keys' }, { label: 'Public read URLs', sub: 'one version each' }] },
+    { caption: 'API and events', nodes: [{ label: 'Go REST API', sub: 'versions · search · metrics', accent: true }, { label: 'RabbitMQ', sub: 'per-phase queues · DLQ' }] },
+    { caption: 'Worker phases', nodes: [{ label: 'Dedup', sub: 'per bucket' }, { label: 'Docling', sub: 'conversion', accent: true }, { label: 'Quality', sub: 'chunk filter' }, { label: 'Embedding', sub: '768-dim' }, { label: 'Indexing', sub: 'TF-IDF' }] },
+    { caption: 'Data', nodes: [{ label: 'Object bytes', sub: 'STORAGE_PATH' }, { label: 'PostgreSQL', sub: 'Ent · pgvector HNSW' }, { label: 'Redis', sub: 'health-checked' }] },
   ]}
-  side={{ label: 'RabbitMQ', sub: 'object.version.created', layer: 1 }}
 >
   <slot />
 </LayerDiagram>

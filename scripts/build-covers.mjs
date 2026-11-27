@@ -105,6 +105,7 @@ const COVERS = {
   'customer-voice': () => frame('docs/galery/rag_pipeline.png', { pad: 30 }),
   'ai-stones': () => frame('docs/galery/ai_stones.png', { pad: 80 }),
   archio: () => frame('docs/galery/archio.jpeg', { pad: 80 }),
+  translator: () => frame('docs/galery/translator.jpeg', { pad: 80 }),
   'finamaze-kyc': () => frame('src/assets/projects/finamaze-kyc/onboarding.png', { fit: 'cover' }),
   'finamaze-migration': () => frame('docs/galery/distrubted_systems.jpeg', { pad: 30 }),
   'sowtek-omnichannel-chat': () => frame('src/assets/experience/axelerated/inbox.jpeg', { fit: 'cover' }),
