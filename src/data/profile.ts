@@ -14,7 +14,7 @@ export const profileSchema = z.object({
   /** Data privacy and security on the About page: frameworks I build to, then practices. */
   security: z.object({
     intro: z.string(),
-    frameworks: z.array(z.object({ name: z.string(), scope: z.string() })).min(1),
+    frameworks: z.array(z.object({ icon: z.string(), name: z.string(), scope: z.string(), body: z.string() })).min(1),
     practices: z.array(z.object({ icon: z.string(), title: z.string(), body: z.string(), tags: z.array(z.string()).optional() })).min(1),
   }),
   /** The AI toolkit on the About page: a typical pipeline, then tools grouped by job. */
@@ -95,11 +95,11 @@ export const profile: Profile = {
     intro:
       'Most of my work has been enterprise software for banks, government bodies and private institutions, often on hybrid and on-premise deployments. There, privacy and security are not a checklist at the end: they shape the architecture from the first design.',
     frameworks: [
-      { name: 'GDPR', scope: 'EU' },
-      { name: 'SOC 2', scope: 'Trust services' },
-      { name: 'ISO 27001', scope: 'ISMS' },
-      { name: 'Law 09-08 · CNDP', scope: 'Morocco' },
-      { name: 'PDPL', scope: 'Saudi Arabia' },
+      { icon: 'lucide:globe-lock', name: 'GDPR', scope: 'European Union', body: 'Lawful basis, data minimization, retention limits and the right to erasure.' },
+      { icon: 'lucide:shield-check', name: 'SOC 2', scope: 'Trust services', body: 'Access control, change management, audit logging and availability.' },
+      { icon: 'lucide:badge-check', name: 'ISO 27001', scope: 'Information security', body: 'Risk-based security controls and documented processes.' },
+      { icon: 'lucide:scale', name: 'Law 09-08', scope: 'Morocco · CNDP', body: 'Rules for processing personal data, overseen by the CNDP.' },
+      { icon: 'lucide:file-lock', name: 'PDPL', scope: 'Saudi Arabia', body: 'Consent, purpose limits and data residency for Saudi clients.' },
     ],
     practices: [
       { icon: 'lucide:fingerprint', title: 'Identity and access', body: "SSO and least-privilege access, with the user's own permissions carried through to AI assistants and MCP tools.", tags: ['Keycloak', 'OAuth2/OIDC'] },
