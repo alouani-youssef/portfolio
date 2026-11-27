@@ -1,6 +1,6 @@
 ---
 title: "Osoul: recommendations and dynamic pricing"
-summary: Dish and beverage recommendations, pairings and meal-completion promos in the Guest App, plus event-based dynamic menu pricing, on one menu data model.
+summary: An independent, privacy-preserving recommendation service that knows how a guest behaves but not who they are, and picks a different strategy for a first visit than for a tenth.
 area: ai
 kind: founder
 focus: [recsys]
@@ -15,7 +15,7 @@ media:
   - { src: ../../../assets/projects/osoul/guest-pairings.png, alt: "Osoul Guest App item page: the selection with a beverage add-on and item total, dish pairings, drinks to go with it, and Add to cart", caption: "On a dish page: pairings and drinks to go with it.", device: phone }
 cover: ../../../assets/projects/covers/osoul-recommendations.jpg
 coverAlt: "Two Osoul Guest App screens: Picked For You recommendations and dish pairings with drinks"
-updatedAt: 2026-11-19
+updatedAt: 2026-11-27
 ---
 import Gallery from '../../../components/Gallery.astro';
 import OsoulRecommendationsDiagram from '../../../components/diagrams/OsoulRecommendationsDiagram.astro';
@@ -24,14 +24,17 @@ Part of the [Osoul platform](/projects/osoul) case study.
 
 ## Problem
 
-In a fine-dining room the waiter suggests the starter, the wine and the dessert. When guests order from their phone at the table, those suggestions disappear, and so does part of the ticket. Osoul's recommendations bring them back in the Guest App: guided ordering journeys help guests discover the menu, raising the check and their satisfaction, and their navigation data shows the restaurant what to improve on the menu and in the kitchen.
+In a fine-dining room the waiter suggests the starter, the wine and the dessert, and a good waiter suggests them differently to a first-time guest and to a regular. When guests order from their phone at the table, those suggestions disappear, and so does part of the ticket.
+
+Osoul's recommendations bring them back in the Guest App. The hard part is not producing a list of dishes; it is producing the right list for this guest, at this moment of the meal, without the recommendation service ever learning who the guest is. A first visit and a tenth visit need different strategies, and the service has to know which one it is facing.
 
 ## Constraints
 
-- **Menus are not catalogues**: dishes have options, add-ons and pairings that change by service and by season.
-- **Few signals per guest**: most diners visit a handful of times, so suggestions cannot rely on long histories; for loyal guests, their history is used to lead them to parts of the menu they have not tried.
+- **Menus are not catalogues**: dishes have options, add-ons, courses and pairings that change by service and by season, and an item can run out mid-service.
+- **Few signals per guest**: most diners visit a handful of times, so many sessions start with no history at all.
+- **Behaviour without identity**: the service must know how a guest behaves, without receiving their name, phone, email or anything else that identifies them.
 - **Never pushy**: a suggestion that feels like an ad lowers trust in the whole menu.
-- **Measurable**: the point is the average ticket, so every surface has to be attributable.
+- **Measurable**: the point is the average ticket, so every suggestion has to be attributable to the strategy that produced it.
 
 ## Architecture
 
@@ -42,12 +45,16 @@ In a fine-dining room the waiter suggests the starter, the wine and the dessert.
 
 ```mermaid
 flowchart TB
-  menu[Menu data · dishes, drinks, options] --> svc[Recommendation service]
-  cart[Current order] --> svc
-  history[Guest history · favourites] --> svc
+  id[Identification · table session, guest record] -->|opaque guest key| profile
+  events[Behaviour events · scans, views, orders, visits] --> profile[Behaviour profile · no personal data]
+  menu[Menu data · dishes, drinks, courses, pairings, availability] --> svc
+  cart[Current order · course stage] --> svc
+  profile --> selector{Strategy selector · by visit stage}
+  selector --> svc[Recommendation service · independent]
   svc --> complete[Complete your meal]
   svc --> similar[More like your favourites]
   svc --> pairings[Pairings · drinks to go with it]
+  complete & similar & pairings -->|impressions, adds| events
 ```
 
 </details>
@@ -56,13 +63,60 @@ flowchart TB
 
 <Gallery items={props.media} />
 
+### An independent service that knows behaviour, not people
+
+The recommendation service is separate from the rest of Osoul, with its own data store. It never reads the guest database. What it receives is the output of Osoul's identification process, reduced to what a recommender needs:
+
+- **An opaque guest key.** The identification process recognises the guest, through the table session, a reservation or the merged diner record, and hands the service a pseudonymous key per restaurant. The same guest gets the same key on every visit to that restaurant; the key cannot be turned back into a person, and it differs between restaurants.
+- **A behaviour profile.** Visit count, recency, courses usually ordered, categories and dishes liked, drinks chosen, typical party size and price band. No name, no phone, no email, no notes written by staff.
+- **The live session.** What is in the cart, which course the table is on, the time of service and how many guests are at the table.
+
+Behaviour reaches the profile as events: QR scans, menu views, items added, orders and closed visits. Recommendations shown and accepted flow back the same way, so the profile learns from what guests actually did with each suggestion.
+
+This split matters both ways. A leak of the recommendation store reveals tastes attached to random keys, not guests. And the recommender cannot be skewed by information it should not use: it sees how a guest orders, not who they are, how they booked or what staff think of them.
+
+### Choosing the strategy by visit stage
+
+The identification process tells the service how well it knows the guest, and the strategy follows from that. A first visit and a tenth visit are different problems.
+
+<div class="table-scroll">
+
+| Visit stage | What the service knows | Strategy |
+| --- | --- | --- |
+| First visit, anonymous | Only the live session | Menu-driven: the restaurant's signature dishes, what sells best at this time of service, and course completion from the cart |
+| Early returning visits | A few orders | Item-to-item: dishes and drinks that this restaurant's guests often order together with what the guest liked before |
+| Regulars | A long history | Favourites first, then exploration: lead the guest to parts of the menu they have not tried that sit close to what they love |
+
+</div>
+
+Within every stage, the current order comes first. A table that has ordered mains is offered desserts and digestifs, not appetisers, whatever its history says.
+
+### Techniques
+
+- **A menu graph.** The menu is modelled as a graph of dishes, drinks, courses, options and pairings set by the restaurant. That is what makes "complete your meal" and "drinks to go with it" possible even for a guest the service has never seen.
+- **Co-occurrence from real tickets.** Pairs of items ordered together, counted per restaurant and per time of service, give item-to-item suggestions grounded in what guests actually combine, not in a generic catalogue.
+- **Course awareness.** Suggestions follow the shape of a meal: appetisers, mains, sides, desserts, drinks. Items for a course the table has passed are filtered out.
+- **Context features.** Time of service, day of the week, party size and the season change what is offered: a long dinner for four is not a quick weekday lunch.
+- **Exploration for regulars.** Once a guest's favourites are known, part of the list goes to nearby dishes they have not tried, so loyal guests discover the menu instead of seeing the same plates forever.
+- **Business rules last.** Unavailable items are removed, the restaurant's pinned dishes and promos are blended in, and the number of suggestions per screen is capped so the menu never turns into an advert.
+
 ### Dynamic pricing
 
 Recommendations raise the ticket; dynamic pricing adjusts prices automatically by event and season. Pricing rules are attached to the menu and triggered by events such as the time of service, occupancy or a special night, and they feed meal-completion promos so a guest sees an offer at the moment it matters.
 
 ## Key decisions
 
-1. **Model the menu for recommendations first.** A flat list of dishes can only recommend "popular". Pairings, courses and beverage links are part of the menu data, so the service can reason about what completes a meal.
-2. **Recommend in context, not on a separate page.** Suggestions appear where the decision happens: on the home screen as "complete your meal", and on a dish page as pairings and drinks to go with it.
-3. **Start from the order, then the guest.** The current order is the strongest signal at the table; favourites refine it for returning guests.
-4. **Price by event, not by hand.** Dynamic pricing applies time- and event-based rules (a quiet service, a match night, a set menu) to the same menu model, so promos and recommendations always show the price the guest will pay.
+1. **Model the menu for recommendations first.** A flat list of dishes can only recommend "popular". Pairings, courses and beverage links are part of the menu data, so the service can reason about what completes a meal, even with no history.
+2. **A separate service with pseudonymous input.** Keeping the recommender out of the guest database means it can be as data-hungry about behaviour as it needs to be without ever holding personal data.
+3. **Pick the strategy from the identification, not from the model.** One model trying to serve everyone does badly at both ends: it has nothing to say to a first-time guest and keeps repeating itself to a regular. An explicit strategy per visit stage keeps each case simple and testable.
+4. **Start from the order, then the guest.** The current order is the strongest signal at the table; history refines it.
+5. **Recommend in context, not on a separate page.** Suggestions appear where the decision happens: on the home screen as "complete your meal", and on a dish page as pairings and drinks.
+6. **Every suggestion is tagged with its strategy.** Impressions, adds and closed tickets are attributed to the strategy that produced them, so the effect on the average ticket can be measured per visit stage.
+7. **Price by event, not by hand.** Dynamic pricing applies time- and event-based rules (a quiet service, a match night, a set menu) to the same menu model, so promos and recommendations always show the price the guest will pay.
+
+### What made it hard
+
+- **Cold start is the normal case.** Most sessions are first visits, so the menu graph and time-of-service popularity had to be good on their own, not a fallback.
+- **One table, several guests.** A table session is shared, so its orders mix several people's tastes. Behaviour is attributed to a guest only when the identification process can tell who ordered; otherwise it shapes the session's suggestions without entering anyone's profile.
+- **Menus change under the model.** Seasonal menus and dishes running out mid-service mean co-occurrence counts age fast; they are recomputed per restaurant and filtered by live availability at request time.
+- **Popularity feeds itself.** Suggested dishes get ordered more, which makes them look more popular. Exploration and per-strategy attribution keep the loop from narrowing the menu to a few dishes.

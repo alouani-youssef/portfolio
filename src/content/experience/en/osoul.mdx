@@ -1,6 +1,6 @@
 ---
 company: Osoul
-role: Technical Founder
+role: Founder · Engineering, Product & Business
 logo: ../../../assets/experience/osoul/logo.jpeg
 start: 2026-06-01
 end: null
@@ -10,12 +10,12 @@ location: Casablanca, Morocco
 url: https://osoul.io
 summary: Revenue-as-a-Service for fine dining. A multi-tenant SaaS built around specific revenue KPIs, turning the data restaurants usually lose into KPI gains.
 highlights:
-  - AI assistant with PII redaction and user auth propagation
-  - Recommendation systems and meal-completion promos
-  - Ad signal infrastructure with server-side CAPI events
-  - NFC/QR table ordering and secure table sessions
-  - Reservations with deposits, reminders and bots
-  - POS/PMS integrations and event-based dynamic pricing
+  - Product roadmap, prioritised by the revenue KPI each module moves
+  - Sales end to end, from cold outreach and client meetings to signature and follow-up
+  - Value chain analysis of each venue to find where revenue and guest data leak
+  - Each feature measured directly on its KPI with tracking events, before vs after
+  - AI assistant, recommendations and server-side ad signals
+  - NFC/QR ordering, reservations with deposits, and POS/PMS integrations
 outcome: Live in two venues so far, from Barceló Group and Atlas Group. Revenue figures per KPI are on the Osoul case study.
 differently: I would have shipped the diner-identity merge before the recommendation engine, because every recommendation is only as good as the guest record behind it.
 skills: [nestjs, typeorm, postgresql, redis, keycloak, langchain, nextjs, react-native, pii-redaction]
@@ -24,7 +24,7 @@ media:
   - { src: ../../../assets/projects/osoul/guest-home.png, alt: "Osoul Guest App home: Start ordering button, quick actions for the dish recommender, physical menu and reporting an issue, and Picked For You recommendations with a Complete your meal filter", caption: "Guest App after the NFC/QR tap: recommendations to complete the meal.", device: phone }
   - { src: ../../../assets/projects/osoul/guest-pairings.png, alt: "Osoul Guest App item page: the selection with a beverage add-on and item total, dish pairings and drinks to go with it, and an Add to cart button", caption: "Pairings and drinks suggested next to the dish being ordered.", device: phone }
   - { src: ../../../assets/projects/osoul/waiter-floors.png, alt: "Osoul Waiter App floor view: Main Room and Jardin tabs, a table map with the waiter's section outlined, and the list of tables sorted by urgency", caption: "Waiter App: the floor, the waiter's own section, and tables sorted by urgency.", device: phone }
-updatedAt: 2026-11-19
+updatedAt: 2026-11-27
 ---
 ## Context
 
@@ -32,7 +32,19 @@ Fine-dining restaurants lose most of the data that would tell them who their gue
 
 ## My part
 
-I am the technical founder and own the platform end to end: the multi-tenant backend on NestJS, PostgreSQL, Redis and Keycloak, and the three front ends.
+As the founder I hold three roles at once: I build the platform as its engineer, I run the product, and I run the business, from finding clients to keeping them.
+
+### Product and business
+
+- **Product roadmap**: I own the roadmap and order it by the revenue KPI each module is meant to move: average ticket, no-shows, occupancy or returning guests.
+- **Value chain analysis**: I map each venue's value chain, from booking to the bill to the return visit, to find where revenue and guest data are lost, and turn each loss into a module.
+- **Sales process**: cold outreach to restaurants and hotel groups, discovery and demo meetings, and the sales process through to signature.
+- **Client follow-up**: regular follow-up with each venue after go-live, reviewing their KPIs with them and feeding their requests back into the roadmap.
+- **Measured impact**: every feature or module ships with tracking events tied to the KPI it targets, so its effect is measured directly with before vs after figures, not estimated.
+
+### Engineering
+
+I build the platform end to end: the multi-tenant backend on NestJS, PostgreSQL, Redis and Keycloak, and the three front ends.
 
 - **AI assistant**: LangChain tools that act with the user's own permissions, with personal data redacted and a confirmation before anything is written.
 - **Recommendations**: dish and drink pairings, meal-completion promos and event-based dynamic menu pricing.

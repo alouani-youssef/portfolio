@@ -40,7 +40,7 @@ export const profile: Profile = {
   headline: 'I build AI that works on real data in production, and keeps that data safe. AI engineer with a backend foundation: RAG and MCP over private data, Saudi-dialect speech, recommendations and privacy-aware assistants, evaluated before they ship.',
   oneLiner: 'Casablanca-based AI engineer with a backend foundation: RAG, MCP, speech and privacy-aware assistants that work on real data in production.',
   shortBio:
-    'Youssef Alouani is an AI engineer in Casablanca with a backend foundation, and the technical founder of Osoul, a Revenue-as-a-Service (RaaS) growth engine for fine-dining restaurants. He builds the systems that let models work on real data in production while keeping that data safe: conversational AI at Qalqul Engine, fintech AI at Finamaze, and Whisper fine-tuning, RAG and MCP servers at Axelerated Solutions.',
+    'Youssef Alouani is an AI engineer in Casablanca with a backend foundation, and the founder of Osoul, where he leads engineering, product and business, a Revenue-as-a-Service (RaaS) growth engine for fine-dining restaurants. He builds the systems that let models work on real data in production while keeping that data safe: conversational AI at Qalqul Engine, fintech AI at Finamaze, and Whisper fine-tuning, RAG and MCP servers at Axelerated Solutions.',
   longBio: [
     "I'm an AI engineer with a backend foundation. I build the systems that let models work on real data in production while keeping that data safe. I started in conversational AI at Qalqul Engine, working on the Botpress v12 core, NLP/NLU engines on language servers and Duckling, and no-code workflow systems. At Finamaze I applied AI to fintech: KYC with document and visual verification, reconciliation, and a robo-advisor.",
     'At Axelerated Solutions I was a founding engineer and the backend lead in a team of nine. I fine-tuned Whisper large-v3 for Saudi-dialect call transcription and owned the data preparation from WhatsApp and Asterisk audio. I also built RAG on Milvus, coding agents, tool-using chatbots and the Customer Voice RAG pipeline, which uses an MCP server as its retriever. Alongside it I built an MCP server over our backend APIs, validated through Keycloak, where I owned the auth flow and the privacy and data-retention layer. I also worked on platform migrations and hybrid deployments for banking, government and private institutions.',
@@ -131,7 +131,7 @@ export const profile: Profile = {
   faq: [
     {
       q: 'What does Youssef Alouani do?',
-      a: 'He is an AI engineer with a backend foundation. He builds the systems that let models work on real data in production while keeping that data safe: RAG and MCP servers over private data, Saudi-dialect speech-to-text, recommendations and privacy-aware assistants. Since June 2026 he has been the technical founder of Osoul; before that he was a founding engineer and the backend lead at Axelerated Solutions.',
+      a: 'He is an AI engineer with a backend foundation. He builds the systems that let models work on real data in production while keeping that data safe: RAG and MCP servers over private data, Saudi-dialect speech-to-text, recommendations and privacy-aware assistants. Since June 2026 he has been the founder of Osoul, leading its engineering, product and business; before that he was a founding engineer and the backend lead at Axelerated Solutions.',
     },
     {
       q: 'What is Osoul, and where does AI fit in?',

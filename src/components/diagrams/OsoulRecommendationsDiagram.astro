@@ -3,10 +3,12 @@ import LayerDiagram from './LayerDiagram.astro';
 ---
 <LayerDiagram
   title="Osoul recommendations"
-  desc="Menu data (dishes, beverages, options and pairings) and the guest's current order and history feed the recommendation service. It produces three surfaces in the Guest App: complete your meal, more like your favourites, and pairings and drinks on a dish page."
+  desc="Osoul's identification process passes an opaque guest key, never personal data, to an independent recommendation service. Behaviour events build a profile under that key. A strategy selector picks a menu-driven strategy for a first visit, item-to-item for early returning visits, and favourites with exploration for regulars. With the menu graph and the current order, the service produces three Guest App surfaces: complete your meal, more like your favourites, and pairings and drinks. Impressions and adds flow back as behaviour events."
+  frame={{ label: 'Independent recommendation service', from: 1, to: 2 }}
   layers={[
-    { caption: 'Data', nodes: [{ label: 'Menu data', sub: 'dishes · drinks · options' }, { label: 'Current order', sub: 'what is in the cart' }, { label: 'Guest history', sub: 'favourites' }] },
-    { caption: 'Service', nodes: [{ label: 'Recommendation service', sub: 'pairings · completion · similarity', accent: true }] },
+    { caption: 'Inputs', nodes: [{ label: 'Identification', sub: 'opaque guest key' }, { label: 'Behaviour events', sub: 'scans · orders · visits' }, { label: 'Menu graph', sub: 'courses · pairings' }, { label: 'Current order', sub: 'course stage' }] },
+    { caption: 'Profile', nodes: [{ label: 'Behaviour profile', sub: 'no personal data', accent: true }, { label: 'Strategy selector', sub: 'by visit stage', accent: true }] },
+    { caption: 'Strategies', nodes: [{ label: 'First visit', sub: 'menu-driven' }, { label: 'Returning', sub: 'item-to-item' }, { label: 'Regular', sub: 'favourites · explore' }] },
     { caption: 'Guest App', nodes: [{ label: 'Complete your meal' }, { label: 'More like your favourites' }, { label: 'Pairings · drinks' }] },
   ]}
 >
