@@ -48,15 +48,21 @@ I built AI Stones to handle both. It is a harness around the model: hooks that e
 
 ```mermaid
 flowchart TB
-  session[Claude Code session] --> protect[Protection hooks · access guard, rm, atomicity, workflows gate]
-  session --> process[Process hooks · assumptions, testing, 4D]
-  session --> quality[Quality hooks · naming, format, complexity, dev container]
-  session --> memory[Memory hooks · history, code graph]
-  session --> skills[Skills · 44, loaded on demand]
-  session --> tools[Project tools · quality check, local CI, PR drafts, task board]
-  session --> brief[AGENT.md · project brief]
-  init[npx ai-stones init] --> protect & process & quality & memory & skills & tools & brief
-  init -.-> state[stones.json · answers and file hashes]
+  subgraph install[1 · Install · npx ai-stones init]
+    detect[Detect stack] --> ask[Ask for context] --> inst[Install selected · AGENT.md, .claude/] --> state[(stones.json · answers, hashes)]
+    state -. re-run: answers as defaults, edits kept .-> ask
+  end
+  subgraph call[2 · Every tool call]
+    claude[Claude Code · AGENT.md brief] -->|call| pre{Pre-tool hooks · access, rm, atomicity, CI gate}
+    pre -->|allow| tool[Tool runs] --> post[Post-tool hooks · format, naming] -->|result| claude
+    pre -->|deny| denied([Denied · reason to Claude]) --> claude
+    skills[Skills · 44 guides] -. on demand .-> claude
+  end
+  subgraph ship[3 · Shipping a change]
+    plan[Spec and plan · assumptions gate] --> build[Build · test-first] --> score[Scorecard · KPIs] --> ci[Local CI · act]
+    ci -->|pass| merge([Merge · publish])
+    ci -->|fail| build
+  end
 ```
 
 </details>

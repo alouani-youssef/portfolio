@@ -40,19 +40,21 @@ translator sits between the two. It reuses what it has already translated, sends
 
 ```mermaid
 flowchart TD
-  A[Text request] --> B[Authentication and readiness]
-  B --> C{Translatable?}
-  C -->|No| D[Record skip, return original]
-  C -->|Yes| E[Detect language, validate pair]
-  E --> F[Exact → normalized → semantic cache]
-  F -->|Accepted hit| G[Return cached translation]
-  F -->|Miss| H[Compile context, score complexity]
-  H --> I{Glossary or keyword match, or score ≥ 28?}
-  I -->|Yes| J[Retrieve similar translations as examples]
-  J --> K[LLM with JSON-schema output]
-  I -->|No| L[NLLB-200 3.3B]
-  K --> M[Quality score, persist]
-  L --> M
+  req[Client request] --> check{Translatable?}
+  check -->|no| skip([Original returned, skip logged])
+  check -->|yes| detect[Detect language · en ↔ fr, es, ar, zh]
+  subgraph cache[Cache · trust ≥ 0.85]
+    exact[Exact] -->|miss| norm[Normalized · Duckling] -->|miss| sem[Semantic · pgvector ≤ 0.02]
+  end
+  detect --> exact
+  exact & norm & sem -->|hit| cached([Cached translation])
+  sem -->|miss| ctx[Context + complexity]
+  ctx --> route{Complex or brand?}
+  route -->|no| nllb[NLLB-200 3.3B · local]
+  route -->|yes| ex[Retrieve up to 3 examples] --> llm[LLM · JSON-schema output]
+  nllb & llm --> score[Quality score · multilingual-e5]
+  score --> store[(PostgreSQL)] --> fresh([Fresh translation])
+  store -. saved for future hits .-> exact
 ```
 
 </details>

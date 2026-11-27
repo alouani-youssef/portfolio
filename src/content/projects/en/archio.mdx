@@ -40,15 +40,26 @@ Storing bytes turned out to be the easy half. The harder half is making stored d
 
 ```mermaid
 flowchart TB
-  admin[Admin · HTTP Basic] --> api[Go REST API]
-  apps[Apps · bucket API keys] --> api
-  pub[Public read URLs] --> api
-  api --> bytes[Object bytes · STORAGE_PATH]
-  api --> pg[(PostgreSQL · Ent · pgvector)]
-  api --> redis[(Redis)]
-  api -.-> mq[RabbitMQ · archio.events]
-  mq --> dedup[Deduplication] --> conv[Conversion · docling-serve] --> quality[Quality filter] --> embed[Embedding · TEI] --> index[Indexing · TF-IDF counts]
-  conv & quality & embed & index --> pg
+  subgraph upload[1 · Upload]
+    app[App · bucket API key] -->|PUT| api[Go REST API]
+    api --> bytes[(Object bytes · STORAGE_PATH)]
+    api --> pg[(PostgreSQL · version + state row)]
+    api -. object.version.created .-> mq[RabbitMQ · archio.events]
+    bytes -.-> ha[Multi-node HA · next milestone]
+  end
+  subgraph worker[2 · Worker pipeline · per-phase queues, retries, DLQ]
+    dedup[Deduplication] --> conv[Conversion · Docling] --> quality[Quality filter] --> embed[Embedding · 768-dim] --> index[Indexing · TF-IDF counts] --> done([Searchable])
+    dedup -->|duplicate| skipped([Skipped])
+    conv -.-> docling[docling-serve]
+    embed -.-> tei[TEI server]
+    quality -->|on failure| retry[Retry → DLQ]
+  end
+  subgraph search[3 · Search · GET /v1/search]
+    q[Query] --> eq[Embed query] --> hnsw[HNSW · pgvector + filters] --> rerank[TF-IDF re-rank] --> cut[minScore 0.6] --> hits([Ranked hits])
+    hnsw --> rescan[Exact rescan if hits < limit]
+    hits -. rated .-> fb[Feedback · precision@k, MRR]
+  end
+  mq -. consume .-> dedup
 ```
 
 </details>
