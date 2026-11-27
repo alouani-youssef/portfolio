@@ -97,12 +97,8 @@ export const profile: Profile = {
         body: 'I love philosophy, and I care a lot about the how and the why of things. I believe in fundamentals: understand the basics deeply and everything built on top of them makes sense.',
       },
       {
-        title: 'What I believe',
-        body: "I'm a liberal and a true believer in democracy. I dream of an equal world for everybody. I don't believe in borders, and I believe in the free market.",
-      },
-      {
         title: 'What I study for fun',
-        body: "Science, especially astronomy and biology. I'm really interested in history, and economics, which is what pulled me into politics.",
+        body: "Science, especially astronomy and biology. I'm also really interested in history and economics.",
       },
       {
         title: 'What I play',
