@@ -26,6 +26,24 @@ const recs = (await getCollection('recommendations')).sort((a, b) => b.data.date
       </div>
     </div>
 
+    <section id="beyond-the-code" class="mt-16 scroll-mt-24" aria-labelledby="beyond-h">
+      <h2 id="beyond-h" class="text-xl font-semibold">Beyond the code</h2>
+      <p class="mt-2 text-muted">{profile.personal.intro}</p>
+      <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {profile.personal.groups.map((g) => (
+          <li class="card">
+            <h3 class="eyebrow">{g.title}</h3>
+            <p class="mt-2">{g.body}</p>
+          </li>
+        ))}
+        <li class="card flex flex-col">
+          <h3 class="eyebrow">Fancy a game?</h3>
+          <p class="mt-2">If you play chess, send me a challenge and let's have a game.</p>
+          <a href={profile.links.chess} class="mt-auto pt-4 font-medium" rel="noopener" target="_blank">Challenge me on Chess.com →</a>
+        </li>
+      </ul>
+    </section>
+
     <section class="mt-16" aria-labelledby="languages-h">
       <h2 id="languages-h" class="eyebrow">Languages</h2>
       <p class="mt-2">{profile.languages.map((l) => l.name).join(', ')}</p>

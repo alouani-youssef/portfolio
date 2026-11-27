@@ -20,6 +20,12 @@ export const profileSchema = z.object({
     osoul: z.url(),
     /** Google Calendar appointment schedule; each booking gets a Google Meet link. */
     schedule: z.url(),
+    chess: z.url(),
+  }),
+  /** The human side of the About page: family, views, hobbies. */
+  personal: z.object({
+    intro: z.string(),
+    groups: z.array(z.object({ title: z.string(), body: z.string() })).min(1),
   }),
   sameAs: z.array(z.url()),
   /** `project` is the slug of the case study that best shows the area, featured on the home page. */
@@ -77,12 +83,51 @@ export const profile: Profile = {
     medium: 'https://medium.com/@alouaniyoussef',
     osoul: 'https://osoul.io',
     schedule: 'https://calendar.app.google/ru99z5cCrAbbu8LP9',
+    chess: 'https://www.chess.com/member/mr_alouani',
+  },
+  personal: {
+    intro: 'Code is what I do, not all of who I am.',
+    groups: [
+      {
+        title: 'Family',
+        body: "I'm a married man, and a brother of three.",
+      },
+      {
+        title: 'How I think',
+        body: 'I love philosophy, and I care a lot about the how and the why of things. I believe in fundamentals: understand the basics deeply and everything built on top of them makes sense.',
+      },
+      {
+        title: 'What I believe',
+        body: "I'm a liberal and a true believer in democracy. I dream of an equal world for everybody. I don't believe in borders, and I believe in the free market.",
+      },
+      {
+        title: 'What I study for fun',
+        body: "Science, especially astronomy and biology. I'm really interested in history, and economics, which is what pulled me into politics.",
+      },
+      {
+        title: 'What I play',
+        body: "I play chess, football and tennis, and I'm a bodybuilder.",
+      },
+      {
+        title: 'What I watch and listen to',
+        body: "I'm a big fan of cinema, drama above all. Musically, it's Pink Floyd, Hoba Hoba Spirit, Chet Baker and a lot more. In painting, Géricault's The Raft of the Medusa is my favorite of all time.",
+      },
+      {
+        title: "What I'm writing",
+        body: "My first book, a philosophical novel. AI is consuming all my time, but it's coming.",
+      },
+      {
+        title: 'Where you won’t find me',
+        body: "On social media. I'm a proud non-user, with one exception: YouTube.",
+      },
+    ],
   },
   sameAs: [
     'https://www.linkedin.com/in/alouani-youssef',
     'https://github.com/alouani-youssef',
     'https://alouani-youssef.medium.com',
     'https://medium.com/@alouaniyoussef',
+    'https://www.chess.com/member/mr_alouani',
   ],
   expertise: [
     {
