@@ -29,7 +29,7 @@ const posts = (await getPosts(false)).slice(0, 3);
 <BaseLayout title={`Youssef Alouani · ${profile.jobTitle}`} description={profile.oneLiner} path="/" jsonLd={[webSiteJsonLd(profile, Astro.site!.origin), profilePageJsonLd(profile, Astro.site!.origin)]}>
   <section class="container-page grid items-center gap-10 py-16 sm:py-24 md:grid-cols-[1fr_auto]">
     <div>
-      <p class="eyebrow">Casablanca · AI engineering &amp; backend</p>
+      <p class="eyebrow">Casablanca · {profile.availability.short} · AI engineering &amp; backend</p>
       <h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">{lead}</h1>
       <p class="mt-4 max-w-[48ch] text-lg text-muted sm:text-xl">{rest}</p>
       <div class="mt-8 flex flex-wrap gap-3">

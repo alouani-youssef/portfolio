@@ -23,6 +23,8 @@ export const profileSchema = z.object({
     groups: z.array(z.object({ icon: z.string(), title: z.string(), body: z.string(), tools: z.array(z.string()).min(1) })).min(1),
   }),
   location: z.object({ city: z.string(), country: z.string(), timeZone: z.string() }),
+  /** Shown on the home hero, About, contact, CV and footer. */
+  availability: z.object({ roles: z.string(), relocation: z.string(), short: z.string() }),
   languages: z.array(z.object({ code: z.string(), name: z.string() })),
   email: z.email(),
   links: z.object({
@@ -120,6 +122,11 @@ export const profile: Profile = {
     ],
   },
   location: { city: 'Casablanca', country: 'MA', timeZone: 'Africa/Casablanca (GMT+1)' },
+  availability: {
+    roles: 'Open to backend & AI positions',
+    relocation: 'Open to relocating for the right opportunity',
+    short: 'Open to relocation',
+  },
   languages: [
     { code: 'en', name: 'English' },
     { code: 'fr', name: 'French' },
@@ -262,7 +269,7 @@ export const profile: Profile = {
     },
     {
       q: 'Is he open to new roles, and how can I reach him?',
-      a: 'Yes. He is open to backend and AI engineering positions, remote or in Casablanca. Book a Google Meet call from the contact page, email hello@alouaniyoussef.com, or find him on LinkedIn and GitHub (alouani-youssef).',
+      a: 'Yes. He is open to backend and AI engineering positions, remote, in Casablanca, or abroad: he is clearly open to relocating for the right opportunity. Book a Google Meet call from the contact page, email hello@alouaniyoussef.com, or find him on LinkedIn and GitHub (alouani-youssef).',
     },
   ],
   now: {

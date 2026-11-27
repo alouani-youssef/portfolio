@@ -23,6 +23,7 @@ const firstName = profile.name.split(' ')[0];
         <dl class="mt-5 flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <div class="flex gap-1.5"><dt class="text-muted">Based in</dt><dd>{profile.location.city}, Morocco</dd></div>
           <div class="flex gap-1.5"><dt class="text-muted">Speaks</dt><dd>{profile.languages.map((l) => l.name).join(', ')}</dd></div>
+          <div class="flex gap-1.5"><dt class="text-muted">Availability</dt><dd class="font-medium text-accent">{profile.availability.relocation}</dd></div>
         </dl>
         <div class="mt-6 flex flex-wrap gap-3">
           <a href="/contact" class="rounded-md bg-fg px-4 py-2 text-sm font-medium text-bg no-underline hover:opacity-90">Get in touch</a>

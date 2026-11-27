@@ -10,7 +10,7 @@ const onContact = path === '/contact';
 ---
 <footer class="mt-24 border-t border-border">
   <div class="container-page flex flex-col gap-4 py-10 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
-    <p>© {year} Youssef Alouani · Casablanca</p>
+    <p>© {year} Youssef Alouani · Casablanca · {profile.availability.short}</p>
     <ul class="flex flex-wrap gap-x-5 gap-y-2">
       {!onContact && (
         <>

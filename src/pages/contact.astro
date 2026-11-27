@@ -28,6 +28,7 @@ const channels = [
 const facts = [
   { svg: icon('lucide:map-pin'), text: `${profile.location.city}, Morocco` },
   { svg: icon('lucide:clock'), text: 'GMT+1' },
+  { svg: icon('lucide:plane-takeoff'), text: profile.availability.short },
   { svg: icon('lucide:languages'), text: profile.languages.map((l) => l.name).join(' · ') },
 ];
 ---
@@ -38,13 +39,14 @@ const facts = [
       <div class="reveal min-w-0">
         <p class="status-pill">
           <span class="status-dot" aria-hidden="true"></span>
-          Open to backend &amp; AI positions
+          {profile.availability.roles} · {profile.availability.short.toLowerCase()}
         </p>
         <h1 class="mt-6 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
           Let’s build something that <span class="text-accent">holds up in production.</span>
         </h1>
         <p class="mt-5 max-w-[52ch] text-lg text-muted">
-          Have a platform to scale, an AI system to ship, or a role to talk about? Book a call on Google Meet, or email me;
+          Have a platform to scale, an AI system to ship, or a role to talk about? I work remotely, from Casablanca, and I'm
+          open to relocating for the right opportunity. Book a call on Google Meet, or email me;
           I usually reply within a couple of days. <a href="#services">Pick a service</a> to start from a ready-made email.
         </p>
 
