@@ -9,6 +9,9 @@ export const profileSchema = z.object({
   shortBio: z.string(),
   /** Paragraphs, or a lead sentence followed by a bullet list. */
   longBio: z.array(z.union([z.string(), z.object({ lead: z.string(), items: z.array(z.string()).min(1) })])).min(1),
+  /** How I work, shown on the About page beside the stack. */
+  principles: z.array(z.object({ title: z.string(), body: z.string() })).min(1),
+  stack: z.array(z.object({ label: z.string(), value: z.string() })).min(1),
   location: z.object({ city: z.string(), country: z.string(), timeZone: z.string() }),
   languages: z.array(z.object({ code: z.string(), name: z.string() })),
   email: z.email(),
@@ -48,8 +51,9 @@ export const profile: Profile = {
   shortBio:
     'Youssef Alouani is an AI engineer in Casablanca with a backend foundation, and the founder of Osoul, where he leads engineering, product and business, a Revenue-as-a-Service (RaaS) growth engine for fine-dining restaurants. He builds the systems that let models work on real data in production while keeping that data safe: conversational AI at Qalqul Engine, fintech AI at Finamaze, and Whisper fine-tuning, RAG and MCP servers at Axelerated Solutions.',
   longBio: [
-    "I'm an AI engineer with a backend foundation. I build the systems that let models work on real data in production while keeping that data safe. I started in conversational AI at Qalqul Engine, working on the Botpress v12 core, NLP/NLU engines on language servers and Duckling, and no-code workflow systems. At Finamaze I applied AI to fintech: KYC with document and visual verification, reconciliation, and a robo-advisor.",
-    'At Axelerated Solutions I was a founding engineer and the backend lead in a team of nine. I fine-tuned Whisper large-v3 for Saudi-dialect call transcription and owned the data preparation from WhatsApp and Asterisk audio. I also built RAG on Milvus, coding agents, tool-using chatbots and the Customer Voice RAG pipeline, which uses an MCP server as its retriever. Alongside it I built an MCP server over our backend APIs, validated through Keycloak, where I owned the auth flow and the privacy and data-retention layer. I also worked on platform migrations and hybrid deployments for banking, government and private institutions.',
+    "I'm an AI engineer in Casablanca with a backend foundation, and the founder of Osoul. I build the systems that let models work on real data in production, and keep that data safe.",
+    'I came to AI through conversation. At Qalqul Engine I worked on the Botpress v12 core, NLP/NLU engines on language servers and Duckling, and no-code workflow systems. At Finamaze I took AI into fintech: KYC with document and visual verification, reconciliation and a robo-advisor.',
+    'At Axelerated Solutions I was a founding engineer and the backend lead in a team of nine. I fine-tuned Whisper large-v3 for Saudi-dialect calls and owned the data preparation from WhatsApp and Asterisk audio. I built RAG on Milvus, coding agents, tool-using chatbots and the Customer Voice pipeline, which uses an MCP server as its retriever. I also built an MCP server over our backend APIs behind Keycloak, and owned its auth flow and its privacy and data-retention layer. Along the way I worked on platform migrations and hybrid deployments for banking, government and private institutions.',
     {
       lead: "Since June 2026 I've been building Osoul, a Revenue-as-a-Service (RaaS) growth engine for fine dining. AI there turns the data restaurants usually lose into better KPIs through:",
       items: [
@@ -58,17 +62,19 @@ export const profile: Profile = {
         'a privacy-aware AI assistant built with LangChain, with PII redaction and user auth propagation',
       ],
     },
-    {
-      lead: 'My day-to-day stack:',
-      items: [
-        'Frameworks: LangChain and LangGraph',
-        'Models: local models through Ollama, plus open-source and OpenAI-compatible models',
-        'Serving: FastAPI and FastAPI-MCP',
-        'Evaluation: DeepEval and Giskard',
-      ],
-    },
     'On the side I build AI Stones, a personal AI harness for Claude published on npm, and archio, object storage with semantic search built on Docling.',
-    'I care about AI that works from the right data, gets evaluated before it ships, and protects user data by design.',
+  ],
+  principles: [
+    { title: 'Fundamentals first', body: 'I want to understand how and why something works before I build on top of it.' },
+    { title: 'The right data', body: 'AI should work from the right data, not just more of it.' },
+    { title: 'Evaluated before it ships', body: 'Every model and pipeline gets tested with DeepEval and Giskard before it reaches users.' },
+    { title: 'Privacy by design', body: "PII redaction, the user's own permissions and clear data retention, built in from day one." },
+  ],
+  stack: [
+    { label: 'Frameworks', value: 'LangChain and LangGraph' },
+    { label: 'Models', value: 'Local models through Ollama, plus open-source and OpenAI-compatible models' },
+    { label: 'Serving', value: 'FastAPI and FastAPI-MCP' },
+    { label: 'Evaluation', value: 'DeepEval and Giskard' },
   ],
   location: { city: 'Casablanca', country: 'MA', timeZone: 'Africa/Casablanca (GMT+1)' },
   languages: [
@@ -94,11 +100,7 @@ export const profile: Profile = {
       },
       {
         title: 'How I think',
-        body: 'I love philosophy, and I care a lot about the how and the why of things. I believe in fundamentals: understand the basics deeply and everything built on top of them makes sense.',
-      },
-      {
-        title: 'What I study for fun',
-        body: "Science, especially astronomy and biology. I'm also really interested in history and economics.",
+        body: 'I love philosophy, and I care a lot about the how and the why of things. For fun I study science, especially astronomy and biology, along with history and economics.',
       },
       {
         title: 'What I play',
@@ -106,15 +108,11 @@ export const profile: Profile = {
       },
       {
         title: 'What I watch and listen to',
-        body: "I'm a big fan of cinema, drama above all. Musically, it's Pink Floyd, Hoba Hoba Spirit, Chet Baker and a lot more. In painting, Géricault's The Raft of the Medusa is my favorite of all time.",
+        body: "I'm a big fan of cinema, drama above all. Musically, it's Pink Floyd, Hoba Hoba Spirit, Chet Baker and a lot more. In painting, Géricault's The Raft of the Medusa is my favorite of all time. You won't find me on social media, with one exception: YouTube.",
       },
       {
         title: "What I'm writing",
         body: "My first book, a philosophical novel. AI is consuming all my time, but it's coming.",
-      },
-      {
-        title: 'Where you won’t find me',
-        body: "On social media. I'm a proud non-user, with one exception: YouTube.",
       },
     ],
   },
