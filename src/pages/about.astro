@@ -67,6 +67,22 @@ const firstName = profile.name.split(' ')[0];
       </ul>
     </section>
 
+    <section id="privacy-security" class="mt-16 scroll-mt-24" aria-labelledby="security-h">
+      <h2 id="security-h" class="text-xl font-semibold">Data privacy and security</h2>
+      <p class="mt-2 max-w-[70ch] text-muted">{profile.security.intro}</p>
+      <div class="card mt-6">
+        <p class="eyebrow">Frameworks I build to</p>
+        <ul class="mt-3 flex flex-wrap gap-2">
+          {profile.security.frameworks.map((f) => (
+            <li class="framework"><span class="font-semibold">{f.name}</span><span class="text-muted">{f.scope}</span></li>
+          ))}
+        </ul>
+      </div>
+      <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {profile.security.practices.map((p) => <AboutCard variant="heading" icon={p.icon} title={p.title} body={p.body} tags={p.tags} />)}
+      </ul>
+    </section>
+
     <section id="beyond-the-code" class="mt-16 scroll-mt-24" aria-labelledby="beyond-h">
       <h2 id="beyond-h" class="text-xl font-semibold">Beyond the code</h2>
       <p class="mt-2 text-muted">{profile.personal.intro}</p>
@@ -121,6 +137,12 @@ const firstName = profile.name.split(' ')[0];
     .pipeline span { transition: none; }
     .pipeline:hover span { animation: none; }
   }
+  .framework {
+    display: inline-flex; align-items: baseline; gap: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem;
+    padding: 0.375rem 0.75rem; font-size: 0.875rem; background: var(--subtle); transition: border-color 160ms ease;
+  }
+  .framework:hover { border-color: var(--accent); }
+  .framework span:last-child { font-size: 0.75rem; }
   .rec-grid { list-style: none; padding: 0; display: grid; gap: 1.25rem; }
   @media (min-width: 768px) {
     .rec-grid { grid-template-columns: repeat(2, 1fr); }

@@ -50,6 +50,7 @@ export async function buildTwins(): Promise<Twin[]> {
     profile.longBio.map((b) => (typeof b === 'string' ? b : `${b.lead}\n\n${list(b.items)}`)).join('\n\n'),
     `## How I work\n\n${list(profile.principles.map((p) => `${p.title}: ${p.body}`))}`,
     `## My AI toolkit\n\nA typical RAG pipeline I build: ${profile.aiToolkit.pipeline.join(' → ')}.\n\n${list(profile.aiToolkit.groups.map((g) => `${g.title}: ${g.body} (${g.tools.join(', ')})`))}`,
+    `## Data privacy and security\n\n${profile.security.intro}\n\nFrameworks I build to: ${profile.security.frameworks.map((f) => `${f.name} (${f.scope})`).join(', ')}.\n\n${list(profile.security.practices.map((p) => `${p.title}: ${p.body}${p.tags ? ` (${p.tags.join(', ')})` : ''}`))}`,
     `## Beyond the code\n\n${profile.personal.intro}\n\n${list(profile.personal.groups.map((g) => [`${g.title}: ${g.body}`, g.tags && `(${g.tags.join(', ')})`, g.detail, g.href].filter(Boolean).join(' ')))}`,
     `## Languages\n\n${profile.languages.map((l) => l.name).join(', ')}`,
     `## Skills\n\n${list([...new Set(skills.map((s) => s.data.category))].map((cat) => `${cat}: ${skills.filter((s) => s.data.category === cat).map((s) => `${s.data.name} (${s.data.level})`).join(', ')}`))}`,

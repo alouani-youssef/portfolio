@@ -15,6 +15,7 @@
 - { id: kafka, name: "Kafka", category: messaging, level: production, evidence: [sowtek-omnichannel-chat], icon: "si:apachekafka", core: 13 }
 - { id: rabbitmq, name: "RabbitMQ", category: messaging, level: production, evidence: [archio, qalqul-realtime], icon: "si:rabbitmq" }
 - { id: websockets, name: "WebSockets", category: messaging, level: production, evidence: [qalqul, qalqul-botpress, qalqul-realtime, sowtek-omnichannel-chat, sowtek-voip, chatbots], icon: "lucide:cable" }
+- { id: sse, name: "SSE", category: messaging, level: production, evidence: [axelerated, qalqul], icon: "lucide:radio-tower" }
 - { id: semantic-search, name: "Semantic search", category: llm, level: production, evidence: [10xjobs, archio, translator], icon: "lucide:file-search" }
 - { id: rag, name: "RAG", category: llm, level: expert, evidence: [axelerated, customer-voice, saudi-stt], icon: "lucide:brain-circuit", core: 1 }
 - { id: mcp, name: "MCP", category: llm, level: expert, evidence: [axelerated, ai-stones, customer-voice, pg-inspector], icon: "lucide:plug", core: 2 }
@@ -31,6 +32,8 @@
 - { id: recommendation-systems, name: "Recommendation systems", category: ml, level: expert, evidence: [osoul-recommendations], icon: "lucide:thumbs-up" }
 - { id: docling, name: "Docling", category: etl, level: production, evidence: [axelerated, archio], icon: "lucide:file-text" }
 - { id: data-pipelines, name: "Data pipelines (ETL)", category: etl, level: production, evidence: [osoul-ad-signals, 10xjobs-ingestion, 10xjobs-search], icon: "lucide:workflow" }
+- { id: clickhouse, name: "ClickHouse", category: etl, level: production, evidence: [axelerated, finamaze], icon: "si:clickhouse" }
+- { id: bigquery, name: "BigQuery", category: etl, level: production, evidence: [axelerated, finamaze], icon: "si:googlebigquery" }
 - { id: pii-redaction, name: "PII redaction", category: security, level: production, evidence: [osoul, osoul-ai-assistant, chatbots], icon: "lucide:eye-off" }
 - { id: keycloak, name: "Keycloak", category: security, level: production, evidence: [axelerated, osoul, customer-voice, osoul-multi-tenancy], icon: "si:keycloak" }
 - { id: oauth2-oidc, name: "OAuth2/OIDC", category: security, level: production, evidence: [osoul-multi-tenancy], icon: "si:openid" }

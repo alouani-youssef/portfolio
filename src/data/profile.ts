@@ -11,6 +11,12 @@ export const profileSchema = z.object({
   longBio: z.array(z.union([z.string(), z.object({ lead: z.string(), items: z.array(z.string()).min(1) })])).min(1),
   /** How I work, shown on the About page beside the stack. */
   principles: z.array(z.object({ icon: z.string(), title: z.string(), body: z.string() })).min(1),
+  /** Data privacy and security on the About page: frameworks I build to, then practices. */
+  security: z.object({
+    intro: z.string(),
+    frameworks: z.array(z.object({ name: z.string(), scope: z.string() })).min(1),
+    practices: z.array(z.object({ icon: z.string(), title: z.string(), body: z.string(), tags: z.array(z.string()).optional() })).min(1),
+  }),
   /** The AI toolkit on the About page: a typical pipeline, then tools grouped by job. */
   aiToolkit: z.object({
     pipeline: z.array(z.string()).min(2),
@@ -83,6 +89,25 @@ export const profile: Profile = {
     { icon: 'lucide:flask-conical', title: 'Evaluated before it ships', body: 'Every model and pipeline gets tested with DeepEval and Giskard before it reaches users.' },
     { icon: 'lucide:shield-check', title: 'Privacy by design', body: "PII redaction, the user's own permissions and clear data retention, built in from day one." },
   ],
+  security: {
+    intro:
+      'Most of my work has been enterprise software for banks, government bodies and private institutions, often on hybrid and on-premise deployments. There, privacy and security are not a checklist at the end: they shape the architecture from the first design.',
+    frameworks: [
+      { name: 'GDPR', scope: 'EU' },
+      { name: 'SOC 2', scope: 'Trust services' },
+      { name: 'ISO 27001', scope: 'ISMS' },
+      { name: 'Law 09-08 · CNDP', scope: 'Morocco' },
+      { name: 'PDPL', scope: 'Saudi Arabia' },
+    ],
+    practices: [
+      { icon: 'lucide:fingerprint', title: 'Identity and access', body: "SSO and least-privilege access, with the user's own permissions carried through to AI assistants and MCP tools.", tags: ['Keycloak', 'OAuth2/OIDC'] },
+      { icon: 'lucide:eye-off', title: 'PII protection', body: 'Personal data is redacted before it is stored or sent to a model.', tags: ['PII redaction', 'Data minimization'] },
+      { icon: 'lucide:user-lock', title: 'Retention and consent', body: 'Clear retention rules and purpose limits, so data is kept only as long as it is needed.', tags: ['Retention policies', 'Right to erasure'] },
+      { icon: 'lucide:boxes', title: 'Tenant isolation', body: 'Isolated data and identity per tenant in multi-tenant SaaS.', tags: ['Multi-tenancy'] },
+      { icon: 'lucide:server-cog', title: 'Hybrid and on-premise', body: 'Deployments that run inside client networks, so sensitive data never leaves them.', tags: ['Kubernetes', 'On-prem'] },
+      { icon: 'lucide:key-round', title: 'Signed and audited traffic', body: 'Signed server-to-server requests and audit trails on what touches user data.', tags: ['HMAC signing', 'Audit logs'] },
+    ],
+  },
   aiToolkit: {
     pipeline: ['Docling', 'Chunking', 'Embeddings', 'Milvus', 'Semantic search', 'LLM', 'DeepEval'],
     groups: [
