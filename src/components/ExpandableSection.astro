@@ -1,0 +1,97 @@
+---
+import { resolveIcon } from '../lib/skill-icons';
+
+/**
+ * A page section that collapses to a one-line summary (title, teaser, preview chips) and expands in place.
+ * Built on <details>, so it works without JavaScript; a link to `#id` opens it (see the script below).
+ */
+interface Props {
+  id: string;
+  icon: string;
+  title: string;
+  teaser: string;
+  /** Short chips previewing what is inside, shown while collapsed. */
+  preview?: string[];
+  open?: boolean;
+}
+const { id, icon, title, teaser, preview = [], open = false } = Astro.props;
+const svg = (ref: string) => resolveIcon(ref).svg;
+---
+<section id={id} class="xsec scroll-mt-24" aria-labelledby={`${id}-h`}>
+  <details class="xsec__details" open={open}>
+    <summary class="xsec__summary">
+      <span class="xsec__icon" set:html={svg(icon)} />
+      <span class="min-w-0 flex-1">
+        <h2 id={`${id}-h`} class="text-lg font-semibold sm:text-xl">{title}</h2>
+        <span class="mt-0.5 block text-sm text-muted">{teaser}</span>
+        {preview.length > 0 && (
+          <span class="xsec__preview mt-3 flex flex-wrap gap-1.5" aria-hidden="true">
+            {preview.map((p) => <span class="xsec__chip">{p}</span>)}
+          </span>
+        )}
+      </span>
+      <span class="xsec__toggle text-sm font-medium">
+        <span class="xsec__label-closed">Expand</span><span class="xsec__label-open">Collapse</span>
+        <span class="xsec__chevron" set:html={svg('lucide:chevron-down')} />
+      </span>
+    </summary>
+    <div class="xsec__body">
+      <slot />
+    </div>
+  </details>
+</section>
+
+<script>
+  // Open a collapsed section when the URL (or an in-page link) points at it.
+  const openFromHash = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    const details = document.getElementById(id)?.querySelector<HTMLDetailsElement>(':scope > .xsec__details');
+    if (details && !details.open) {
+      details.open = true;
+      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    }
+  };
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
+</script>
+
+<style>
+  .xsec__details { border: 1px solid var(--border); border-radius: 0.75rem; background: var(--bg); transition: border-color 160ms ease, box-shadow 160ms ease; }
+  .xsec__details:hover, .xsec__details[open] { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+  .xsec__details[open] { box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+  .xsec__summary { display: flex; align-items: flex-start; gap: 1rem; padding: 1.25rem; cursor: pointer; list-style: none; border-radius: 0.75rem; }
+  .xsec__summary::-webkit-details-marker { display: none; }
+  .xsec__summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .xsec__icon {
+    display: grid; place-items: center; flex-shrink: 0; width: 2.5rem; height: 2.5rem; border-radius: 0.625rem;
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--subtle));
+  }
+  .xsec__icon :global(svg) { width: 1.25rem; height: 1.25rem; }
+
+  .xsec__chip { border: 1px solid var(--border); border-radius: 999px; padding: 0.0625rem 0.5rem; font-size: 0.75rem; color: var(--muted); }
+  .xsec__details[open] .xsec__preview { display: none; }
+
+  .xsec__toggle { display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; color: var(--accent); padding-top: 0.125rem; }
+  .xsec__label-open, .xsec__details[open] .xsec__label-closed { display: none; }
+  .xsec__details[open] .xsec__label-open { display: inline; }
+  .xsec__chevron { display: inline-grid; transition: transform 200ms ease; }
+  .xsec__chevron :global(svg) { width: 1rem; height: 1rem; }
+  .xsec__details[open] .xsec__chevron { transform: rotate(180deg); }
+  @media (max-width: 480px) { .xsec__toggle > span:not(.xsec__chevron) { display: none !important; } }
+
+  .xsec__body { padding: 0 1.25rem 1.25rem; }
+
+  /* Smooth open/close where the browser supports animating <details>. */
+  @supports (interpolate-size: allow-keywords) {
+    .xsec__details { interpolate-size: allow-keywords; }
+    .xsec__details::details-content { block-size: 0; overflow: clip; transition: block-size 280ms ease, content-visibility 280ms allow-discrete; }
+    .xsec__details[open]::details-content { block-size: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .xsec__chevron { transition: none; }
+    .xsec__details::details-content { transition: none; }
+  }
+</style>

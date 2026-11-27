@@ -5,6 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SkillsGrid from '../components/SkillsGrid.astro';
 import Recommendation from '../components/Recommendation.astro';
 import AboutCard from '../components/AboutCard.astro';
+import ExpandableSection from '../components/ExpandableSection.astro';
 import { resolveIcon } from '../lib/skill-icons';
 import { profile } from '../data/profile';
 import { profilePageJsonLd, faqPageJsonLd } from '../lib/jsonld';
@@ -12,6 +13,16 @@ import headshot from '../assets/media/headshot.png';
 const recs = (await getCollection('recommendations')).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 const [intro, ...path] = profile.longBio;
 const firstName = profile.name.split(' ')[0];
+const sections = [
+  { id: 'path', label: 'My path' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'how-i-work', label: 'How I work' },
+  { id: 'ai-toolkit', label: 'AI toolkit' },
+  { id: 'privacy-security', label: 'Privacy & security' },
+  { id: 'beyond-the-code', label: 'Beyond the code' },
+  { id: 'recommendations', label: 'Recommendations' },
+  { id: 'faq', label: 'FAQ' },
+];
 ---
 <BaseLayout title="About" description={profile.shortBio.slice(0, 158) + '…'} path="/about" jsonLd={[profilePageJsonLd(profile, Astro.site!.origin), faqPageJsonLd(profile.faq)]}>
   <div class="container-page py-12 sm:py-16">
@@ -33,6 +44,12 @@ const firstName = profile.name.split(' ')[0];
       </div>
     </header>
 
+    <nav aria-label="On this page" class="mt-10 border-y border-border py-3">
+      <ul class="flex flex-wrap gap-x-1 gap-y-1 text-sm">
+        {sections.map((s) => <li><a href={`#${s.id}`} class="jump">{s.label}</a></li>)}
+      </ul>
+    </nav>
+
     <section id="path" class="mt-16 max-w-[70ch] scroll-mt-24" aria-labelledby="path-h">
       <h2 id="path-h" class="text-xl font-semibold">My path</h2>
       <div class="mt-4 space-y-4">
@@ -46,17 +63,25 @@ const firstName = profile.name.split(' ')[0];
       <p class="mt-4 text-sm"><a href="/experience" class="font-medium">See every role in detail →</a></p>
     </section>
 
-    <section id="how-i-work" class="mt-16 scroll-mt-24" aria-labelledby="work-h">
-      <h2 id="work-h" class="text-xl font-semibold">How I work</h2>
-      <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {profile.principles.map((p, i) => <AboutCard variant="heading" icon={p.icon} title={p.title} body={p.body} wide={i === 0} />)}
-      </ul>
+    <section id="skills" class="mt-16 scroll-mt-24" aria-labelledby="skills-h">
+      <h2 id="skills-h" class="text-xl font-semibold">Skills</h2>
+      <p class="mt-2 text-muted">Grouped by what I build. Each one is backed by a role or project.</p>
+      <div class="mt-6"><SkillsGrid /></div>
     </section>
 
-    <section id="ai-toolkit" class="mt-16 scroll-mt-24" aria-labelledby="toolkit-h">
-      <h2 id="toolkit-h" class="text-xl font-semibold">My AI toolkit</h2>
-      <p class="mt-2 text-muted">What I reach for, grouped by the job it does.</p>
-      <div class="card mt-6">
+    <div class="mt-16">
+      <h2 class="eyebrow">More about me</h2>
+      <p class="mt-1 text-sm text-muted">Open any section to read more.</p>
+    </div>
+    <div class="mt-4 space-y-4">
+    <ExpandableSection id="how-i-work" icon="lucide:compass" title="How I work" teaser="The principles behind everything I ship." preview={profile.principles.map((p) => p.title)}>
+      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {profile.principles.map((p, i) => <AboutCard variant="heading" icon={p.icon} title={p.title} body={p.body} wide={i === 0} />)}
+      </ul>
+    </ExpandableSection>
+
+    <ExpandableSection id="ai-toolkit" icon="lucide:sparkles" title="My AI toolkit" teaser="What I reach for, grouped by the job it does." preview={['LangChain', 'LangGraph', 'RAG', 'Embeddings', 'Langfuse', 'DeepEval']}>
+      <div class="card">
         <p class="eyebrow">A typical RAG pipeline I build</p>
         <ol class="pipeline mt-3">
           {profile.aiToolkit.pipeline.map((step, i) => (
@@ -67,11 +92,10 @@ const firstName = profile.name.split(' ')[0];
       <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {profile.aiToolkit.groups.map((g) => <AboutCard variant="heading" icon={g.icon} title={g.title} body={g.body} tags={g.tools} />)}
       </ul>
-    </section>
+    </ExpandableSection>
 
-    <section id="privacy-security" class="mt-16 scroll-mt-24" aria-labelledby="security-h">
-      <h2 id="security-h" class="text-xl font-semibold">Data privacy and security</h2>
-      <p class="mt-2 max-w-[70ch] text-muted">{profile.security.intro}</p>
+    <ExpandableSection id="privacy-security" icon="lucide:shield-check" title="Data privacy and security" teaser="Enterprise and hybrid work, built to the frameworks that protect user data." preview={profile.security.frameworks.map((f) => f.name)}>
+      <p class="max-w-[70ch] text-muted">{profile.security.intro}</p>
       <p class="eyebrow mt-6">Frameworks I build to</p>
       <ul class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {profile.security.frameworks.map((f) => (
@@ -89,21 +113,14 @@ const firstName = profile.name.split(' ')[0];
       <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {profile.security.practices.map((p) => <AboutCard variant="heading" icon={p.icon} title={p.title} body={p.body} tags={p.tags} />)}
       </ul>
-    </section>
+    </ExpandableSection>
 
-    <section id="beyond-the-code" class="mt-16 scroll-mt-24" aria-labelledby="beyond-h">
-      <h2 id="beyond-h" class="text-xl font-semibold">Beyond the code</h2>
-      <p class="mt-2 text-muted">{profile.personal.intro}</p>
-      <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ExpandableSection id="beyond-the-code" icon="lucide:heart" title="Beyond the code" teaser={profile.personal.intro} preview={['Chess', 'Philosophy', 'Bodybuilding', 'Cinema', 'Pink Floyd', 'My first novel']}>
+      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {profile.personal.groups.map((g) => <AboutCard {...g} />)}
       </ul>
-    </section>
-
-    <section id="skills" class="mt-16" aria-labelledby="skills-h">
-      <h2 id="skills-h" class="text-xl font-semibold">Skills</h2>
-      <p class="mt-2 text-muted">Grouped by what I build. Each one is backed by a role or project.</p>
-      <div class="mt-6"><SkillsGrid /></div>
-    </section>
+    </ExpandableSection>
+    </div>
 
     <section id="recommendations" class="mt-16 scroll-mt-24" aria-labelledby="recs-h">
       <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -130,6 +147,8 @@ const firstName = profile.name.split(' ')[0];
 </BaseLayout>
 
 <style>
+  .jump { display: inline-block; border-radius: 999px; padding: 0.25rem 0.75rem; color: var(--muted); text-decoration: none; transition: color 120ms ease, background-color 120ms ease; }
+  .jump:hover, .jump:focus-visible { color: var(--fg); background: var(--subtle); }
   .pipeline { list-style: none; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   .pipeline li { display: flex; align-items: center; gap: 0.5rem; }
   .pipeline li:not(:last-child)::after { content: '→'; color: var(--muted); }
