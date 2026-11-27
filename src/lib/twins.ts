@@ -48,8 +48,9 @@ export async function buildTwins(): Promise<Twin[]> {
 
   twins.push(page('/about', 'About', [
     profile.longBio.map((b) => (typeof b === 'string' ? b : `${b.lead}\n\n${list(b.items)}`)).join('\n\n'),
-    `## How I work\n\n${list(profile.principles.map((p) => `${p.title}: ${p.body}`))}\n\nMy day-to-day stack:\n\n${list(profile.stack.map((s) => `${s.label}: ${s.value}`))}`,
-    `## Beyond the code\n\n${profile.personal.intro}\n\n${list(profile.personal.groups.map((g) => `${g.title}: ${g.body}`))}\n\nUp for a game of chess? ${profile.links.chess}`,
+    `## How I work\n\n${list(profile.principles.map((p) => `${p.title}: ${p.body}`))}`,
+    `## My AI toolkit\n\nA typical RAG pipeline I build: ${profile.aiToolkit.pipeline.join(' → ')}.\n\n${list(profile.aiToolkit.groups.map((g) => `${g.title}: ${g.body} (${g.tools.join(', ')})`))}`,
+    `## Beyond the code\n\n${profile.personal.intro}\n\n${list(profile.personal.groups.map((g) => [`${g.title}: ${g.body}`, g.tags && `(${g.tags.join(', ')})`, g.detail, g.href].filter(Boolean).join(' ')))}`,
     `## Languages\n\n${profile.languages.map((l) => l.name).join(', ')}`,
     `## Skills\n\n${list([...new Set(skills.map((s) => s.data.category))].map((cat) => `${cat}: ${skills.filter((s) => s.data.category === cat).map((s) => `${s.data.name} (${s.data.level})`).join(', ')}`))}`,
     `## Recommendations\n\n${recs.map((r) => `> ${r.data.quote}\n\n${r.data.author}, ${r.data.title} (${r.data.relationship}, ${date(r.data.date)}). ${r.data.url}`).join('\n\n')}`,

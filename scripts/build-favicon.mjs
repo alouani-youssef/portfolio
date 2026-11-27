@@ -1,11 +1,11 @@
-// Builds the favicons from the portrait: a circular tab icon (.ico + PNG) and a square Apple touch icon.
+// Builds the favicons from the site headshot (the one on the home and about pages): a circular tab icon (.ico + PNG) and a square Apple touch icon.
 // Run: node scripts/build-favicon.mjs
 import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 
-const SRC = 'docs/media/personal_picture.jpg';
+const SRC = 'src/assets/media/headshot.png';
 /** Square around the face, in source pixels (after EXIF rotation). */
-const FACE = { left: 1700, top: 1880, width: 1030, height: 1030 };
+const FACE = { left: 260, top: 140, width: 740, height: 740 };
 
 const face = (size) => sharp(SRC).rotate().extract(FACE).resize(size, size);
 const circle = (size) =>

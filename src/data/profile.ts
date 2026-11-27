@@ -10,8 +10,12 @@ export const profileSchema = z.object({
   /** Paragraphs, or a lead sentence followed by a bullet list. */
   longBio: z.array(z.union([z.string(), z.object({ lead: z.string(), items: z.array(z.string()).min(1) })])).min(1),
   /** How I work, shown on the About page beside the stack. */
-  principles: z.array(z.object({ title: z.string(), body: z.string() })).min(1),
-  stack: z.array(z.object({ label: z.string(), value: z.string() })).min(1),
+  principles: z.array(z.object({ icon: z.string(), title: z.string(), body: z.string() })).min(1),
+  /** The AI toolkit on the About page: a typical pipeline, then tools grouped by job. */
+  aiToolkit: z.object({
+    pipeline: z.array(z.string()).min(2),
+    groups: z.array(z.object({ icon: z.string(), title: z.string(), body: z.string(), tools: z.array(z.string()).min(1) })).min(1),
+  }),
   location: z.object({ city: z.string(), country: z.string(), timeZone: z.string() }),
   languages: z.array(z.object({ code: z.string(), name: z.string() })),
   email: z.email(),
@@ -28,7 +32,14 @@ export const profileSchema = z.object({
   /** The human side of the About page: family, views, hobbies. */
   personal: z.object({
     intro: z.string(),
-    groups: z.array(z.object({ title: z.string(), body: z.string() })).min(1),
+    /** `icon` is a lucide:/si: id; `detail` is revealed on hover; `href` + `cta` make the card a link. */
+    groups: z
+      .array(z.object({
+        icon: z.string(), title: z.string(), body: z.string(), detail: z.string().optional(),
+        tags: z.array(z.string()).optional(), wide: z.boolean().optional(), highlight: z.boolean().optional(),
+        href: z.url().optional(), cta: z.string().optional(),
+      }))
+      .min(1),
   }),
   sameAs: z.array(z.url()),
   /** `project` is the slug of the case study that best shows the area, featured on the home page. */
@@ -51,8 +62,9 @@ export const profile: Profile = {
   shortBio:
     'Youssef Alouani is an AI engineer in Casablanca with a backend foundation, and the founder of Osoul, where he leads engineering, product and business, a Revenue-as-a-Service (RaaS) growth engine for fine-dining restaurants. He builds the systems that let models work on real data in production while keeping that data safe: conversational AI at Qalqul Engine, fintech AI at Finamaze, and Whisper fine-tuning, RAG and MCP servers at Axelerated Solutions.',
   longBio: [
-    "I'm an AI engineer in Casablanca with a backend foundation, and the founder of Osoul. I build the systems that let models work on real data in production, and keep that data safe.",
+    "I'm an AI engineer in Casablanca with a backend foundation in workflow engines and event-driven systems, and the founder of Osoul. I build the systems that let models work on real data in production, and keep that data safe.",
     'I came to AI through conversation. At Qalqul Engine I worked on the Botpress v12 core, NLP/NLU engines on language servers and Duckling, and no-code workflow systems. At Finamaze I took AI into fintech: KYC with document and visual verification, reconciliation and a robo-advisor.',
+    "Long before LLM workflow tools were everywhere, I was building workflow engines natively: the no-code workflow systems at Qalqul Engine, integrated with n8n, and later FlowBuilder, the engine behind Sowtek's low-code call, chat and SMS workflows. Underneath almost everything I build is an event-driven architecture, on Kafka, RabbitMQ, WebSockets and SSE.",
     'At Axelerated Solutions I was a founding engineer and the backend lead in a team of nine. I fine-tuned Whisper large-v3 for Saudi-dialect calls and owned the data preparation from WhatsApp and Asterisk audio. I built RAG on Milvus, coding agents, tool-using chatbots and the Customer Voice pipeline, which uses an MCP server as its retriever. I also built an MCP server over our backend APIs behind Keycloak, and owned its auth flow and its privacy and data-retention layer. Along the way I worked on platform migrations and hybrid deployments for banking, government and private institutions.',
     {
       lead: "Since June 2026 I've been building Osoul, a Revenue-as-a-Service (RaaS) growth engine for fine dining. AI there turns the data restaurants usually lose into better KPIs through:",
@@ -65,17 +77,23 @@ export const profile: Profile = {
     'On the side I build AI Stones, a personal AI harness for Claude published on npm, and archio, object storage with semantic search built on Docling.',
   ],
   principles: [
-    { title: 'Fundamentals first', body: 'I want to understand how and why something works before I build on top of it.' },
-    { title: 'The right data', body: 'AI should work from the right data, not just more of it.' },
-    { title: 'Evaluated before it ships', body: 'Every model and pipeline gets tested with DeepEval and Giskard before it reaches users.' },
-    { title: 'Privacy by design', body: "PII redaction, the user's own permissions and clear data retention, built in from day one." },
+    { icon: 'lucide:layers', title: 'Fundamentals first', body: 'I want to understand how and why something works before I build on top of it.' },
+    { icon: 'lucide:workflow', title: 'Events at the core', body: 'Workflows and event-driven architectures were my craft before LLMs, and they still carry the AI I ship.' },
+    { icon: 'lucide:database-zap', title: 'The right data', body: 'AI should work from the right data, not just more of it.' },
+    { icon: 'lucide:flask-conical', title: 'Evaluated before it ships', body: 'Every model and pipeline gets tested with DeepEval and Giskard before it reaches users.' },
+    { icon: 'lucide:shield-check', title: 'Privacy by design', body: "PII redaction, the user's own permissions and clear data retention, built in from day one." },
   ],
-  stack: [
-    { label: 'Frameworks', value: 'LangChain and LangGraph' },
-    { label: 'Models', value: 'Local models through Ollama, plus open-source and OpenAI-compatible models' },
-    { label: 'Serving', value: 'FastAPI and FastAPI-MCP' },
-    { label: 'Evaluation', value: 'DeepEval and Giskard' },
-  ],
+  aiToolkit: {
+    pipeline: ['Docling', 'Chunking', 'Embeddings', 'Milvus', 'Semantic search', 'LLM', 'DeepEval'],
+    groups: [
+      { icon: 'lucide:network', title: 'Orchestration and agents', body: 'Chains, agents and tool calling, with MCP servers as the bridge to real systems.', tools: ['LangChain', 'LangGraph', 'MCP'] },
+      { icon: 'lucide:brain-circuit', title: 'Retrieval (RAG)', body: 'Answers grounded in the right sources, not the model’s memory.', tools: ['RAG', 'Chunking', 'Embeddings', 'Semantic search', 'Milvus'] },
+      { icon: 'lucide:file-text', title: 'Ingestion', body: 'Raw documents, audio and records turned into clean, structured data.', tools: ['Docling', 'ETL pipelines', 'Type-safe LLM schemas'] },
+      { icon: 'lucide:activity', title: 'Observability', body: 'Every prompt, retrieval and tool call traced, so failures can be explained.', tools: ['Langfuse', 'LangSmith'] },
+      { icon: 'lucide:flask-conical', title: 'Evaluation', body: 'Models and pipelines measured before they reach users.', tools: ['DeepEval', 'Giskard'] },
+      { icon: 'lucide:server', title: 'Models and serving', body: 'Local and hosted models behind clean APIs.', tools: ['Ollama', 'Open-source models', 'OpenAI-compatible', 'FastAPI', 'FastAPI-MCP'] },
+    ],
+  },
   location: { city: 'Casablanca', country: 'MA', timeZone: 'Africa/Casablanca (GMT+1)' },
   languages: [
     { code: 'en', name: 'English' },
@@ -95,24 +113,45 @@ export const profile: Profile = {
     intro: 'Code is what I do, not all of who I am.',
     groups: [
       {
+        icon: 'lucide:brain',
+        title: 'How I think',
+        body: 'I love philosophy, and I care a lot about the how and the why of things. Outside work, I keep studying what I find fascinating.',
+        tags: ['Philosophy', 'Astronomy', 'Biology', 'History', 'Economics'],
+        wide: true,
+      },
+      {
+        icon: 'lucide:heart-handshake',
         title: 'Family',
         body: "I'm a married man, and a brother of three.",
       },
       {
-        title: 'How I think',
-        body: 'I love philosophy, and I care a lot about the how and the why of things. For fun I study science, especially astronomy and biology, along with history and economics.',
-      },
-      {
+        icon: 'lucide:dumbbell',
         title: 'What I play',
-        body: "I play chess, football and tennis, and I'm a bodybuilder.",
+        body: 'Sport keeps me sharp, on the board and off it.',
+        tags: ['Chess', 'Football', 'Tennis', 'Bodybuilding'],
       },
       {
+        icon: 'lucide:clapperboard',
         title: 'What I watch and listen to',
-        body: "I'm a big fan of cinema, drama above all. Musically, it's Pink Floyd, Hoba Hoba Spirit, Chet Baker and a lot more. In painting, Géricault's The Raft of the Medusa is my favorite of all time. You won't find me on social media, with one exception: YouTube.",
+        body: 'A big fan of cinema, drama above all, and of music across genres.',
+        tags: ['Pink Floyd', 'Hoba Hoba Spirit', 'Chet Baker', 'and a lot more'],
+        detail: "Favorite painting of all time: Géricault's The Raft of the Medusa. Off social media, except YouTube.",
+        wide: true,
       },
       {
+        icon: 'lucide:feather',
         title: "What I'm writing",
-        body: "My first book, a philosophical novel. AI is consuming all my time, but it's coming.",
+        body: 'My first book, a philosophical novel.',
+        detail: "AI is consuming all my time, but it's coming.",
+      },
+      {
+        icon: 'lucide:chess-knight',
+        title: 'Fancy a game?',
+        body: "If you play chess, send me a challenge on Chess.com and let's have a game.",
+        href: 'https://www.chess.com/member/mr_alouani',
+        cta: 'Challenge mr_alouani',
+        highlight: true,
+        wide: true,
       },
     ],
   },

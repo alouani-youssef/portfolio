@@ -3,7 +3,7 @@ import { Picture } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { profile } from '../data/profile';
 import { resolveIcon } from '../lib/skill-icons';
-import portrait from '../assets/media/youssef-portrait.png';
+import headshot from '../assets/media/headshot.png';
 import { services, mailtoHref } from '../data/services';
 import { VCARD_PATH } from '../lib/vcard';
 
@@ -94,8 +94,8 @@ const facts = [
         <div class="portrait-glow" aria-hidden="true"></div>
         <div class="portrait-ring" aria-hidden="true"></div>
         <Picture
-          src={portrait}
-          alt="Youssef Alouani in a dark pinstripe suit"
+          src={headshot}
+          alt="Portrait of Youssef Alouani"
           widths={[320, 480, 640, 900]}
           sizes="(min-width: 1024px) 420px, (min-width: 640px) 360px, 280px"
           formats={['avif', 'webp']}
@@ -382,27 +382,24 @@ const facts = [
 
   .portrait-wrap {
     position: relative; justify-self: center; width: min(100%, 22rem);
-    aspect-ratio: 929 / 1250; display: flex; align-items: flex-end; justify-content: center;
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
   }
   @media (min-width: 1024px) { .portrait-wrap { width: min(100%, 26rem); } }
   .portrait-glow {
-    position: absolute; inset: 12% 2% 0; border-radius: 2rem 2rem 1.25rem 1.25rem;
-    background:
-      radial-gradient(circle at 50% 28%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 62%),
-      linear-gradient(180deg, color-mix(in oklab, var(--accent) 22%, var(--subtle)), var(--subtle));
-    border: 1px solid var(--border);
+    position: absolute; inset: 0; border-radius: 999px;
+    background: radial-gradient(circle, color-mix(in oklab, var(--accent) 45%, transparent), transparent 68%);
   }
   .portrait-ring {
-    position: absolute; left: 50%; top: 6%; width: 78%; aspect-ratio: 1; translate: -50% 0;
+    position: absolute; inset: 2%;
     border-radius: 999px; border: 1px dashed color-mix(in oklab, var(--accent) 45%, transparent);
   }
-  .portrait-wrap :global(picture) { position: relative; display: block; width: 88%; }
-  .portrait-wrap :global(.portrait-img) {
-    display: block; width: 100%; height: auto; max-height: 100%;
-    object-fit: cover; object-position: top; aspect-ratio: 929 / 1180;
-    filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.25));
-    mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+  .portrait-wrap :global(picture) {
+    position: relative; display: block; width: 86%; aspect-ratio: 1; overflow: hidden;
+    border-radius: 999px; border: 1px solid var(--border); background: #fff;
+    box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.35);
   }
+  /* The headshot is a circle on a black square; zoom in a little so no black edge shows. */
+  .portrait-wrap :global(.portrait-img) { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); }
   .portrait-badge {
     position: absolute; left: -0.5rem; bottom: 12%;
     display: flex; flex-direction: column; line-height: 1.25;

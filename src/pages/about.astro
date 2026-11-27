@@ -4,6 +4,7 @@ import { Picture } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SkillsGrid from '../components/SkillsGrid.astro';
 import Recommendation from '../components/Recommendation.astro';
+import AboutCard from '../components/AboutCard.astro';
 import { profile } from '../data/profile';
 import { profilePageJsonLd, faqPageJsonLd } from '../lib/jsonld';
 import headshot from '../assets/media/headshot.png';
@@ -45,44 +46,32 @@ const firstName = profile.name.split(' ')[0];
 
     <section id="how-i-work" class="mt-16 scroll-mt-24" aria-labelledby="work-h">
       <h2 id="work-h" class="text-xl font-semibold">How I work</h2>
-      <div class="mt-6 grid gap-8 lg:grid-cols-[3fr_2fr]">
-        <ul class="grid gap-4 sm:grid-cols-2">
-          {profile.principles.map((p) => (
-            <li class="card">
-              <h3 class="font-semibold">{p.title}</h3>
-              <p class="mt-1 text-sm text-muted">{p.body}</p>
-            </li>
+      <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {profile.principles.map((p, i) => <AboutCard variant="heading" icon={p.icon} title={p.title} body={p.body} wide={i === 0} />)}
+      </ul>
+    </section>
+
+    <section id="ai-toolkit" class="mt-16 scroll-mt-24" aria-labelledby="toolkit-h">
+      <h2 id="toolkit-h" class="text-xl font-semibold">My AI toolkit</h2>
+      <p class="mt-2 text-muted">What I reach for, grouped by the job it does.</p>
+      <div class="card mt-6">
+        <p class="eyebrow">A typical RAG pipeline I build</p>
+        <ol class="pipeline mt-3">
+          {profile.aiToolkit.pipeline.map((step, i) => (
+            <li style={`--i: ${i}`}><span>{step}</span></li>
           ))}
-        </ul>
-        <div class="card">
-          <h3 class="eyebrow">Day-to-day stack</h3>
-          <dl class="mt-3 space-y-3 text-sm">
-            {profile.stack.map((s) => (
-              <div>
-                <dt class="font-medium">{s.label}</dt>
-                <dd class="text-muted">{s.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        </ol>
       </div>
+      <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {profile.aiToolkit.groups.map((g) => <AboutCard variant="heading" icon={g.icon} title={g.title} body={g.body} tags={g.tools} />)}
+      </ul>
     </section>
 
     <section id="beyond-the-code" class="mt-16 scroll-mt-24" aria-labelledby="beyond-h">
       <h2 id="beyond-h" class="text-xl font-semibold">Beyond the code</h2>
       <p class="mt-2 text-muted">{profile.personal.intro}</p>
       <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {profile.personal.groups.map((g) => (
-          <li class="card">
-            <h3 class="eyebrow">{g.title}</h3>
-            <p class="mt-2">{g.body}</p>
-          </li>
-        ))}
-        <li class="card flex flex-col">
-          <h3 class="eyebrow">Fancy a game?</h3>
-          <p class="mt-2">If you play chess, send me a challenge and let's have a game.</p>
-          <a href={profile.links.chess} class="mt-auto pt-4 font-medium" rel="noopener" target="_blank">Challenge me on Chess.com →</a>
-        </li>
+        {profile.personal.groups.map((g) => <AboutCard {...g} />)}
       </ul>
     </section>
 
@@ -117,6 +106,21 @@ const firstName = profile.name.split(' ')[0];
 </BaseLayout>
 
 <style>
+  .pipeline { list-style: none; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .pipeline li { display: flex; align-items: center; gap: 0.5rem; }
+  .pipeline li:not(:last-child)::after { content: '→'; color: var(--muted); }
+  .pipeline span {
+    border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.25rem 0.75rem; font-family: var(--font-mono); font-size: 0.8125rem;
+    background: var(--subtle); transition: border-color 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+  .pipeline span:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+  /* Steps light up in order when the pipeline is hovered. */
+  .pipeline:hover span { animation: pipeline-pulse 1.4s ease calc(var(--i) * 120ms) 1; }
+  @keyframes pipeline-pulse { 0%, 100% { border-color: var(--border); } 40% { border-color: var(--accent); color: var(--accent); } }
+  @media (prefers-reduced-motion: reduce) {
+    .pipeline span { transition: none; }
+    .pipeline:hover span { animation: none; }
+  }
   .rec-grid { list-style: none; padding: 0; display: grid; gap: 1.25rem; }
   @media (min-width: 768px) {
     .rec-grid { grid-template-columns: repeat(2, 1fr); }
