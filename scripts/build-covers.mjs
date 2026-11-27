@@ -106,7 +106,7 @@ const adSignals = svg('Ad signals: one event, sent once', `
   ${box(80, 200, 300, 100, 'QR scans', 'fbp · fbc')}${box(80, 320, 300, 100, 'Orders')}${box(80, 440, 300, 100, 'Reservations')}
   ${box(80, 560, 300, 100, 'Waitlist')}${box(80, 680, 300, 100, 'Visits', 'POS ticket')}
   ${arrow(380, 250, 520, 440)}${arrow(380, 370, 520, 460)}${arrow(380, 490, 520, 480)}${arrow(380, 610, 520, 500)}${arrow(380, 730, 520, 520)}
-  ${box(530, 360, 440, 240, 'Signal service', 'dedup · match · mask', true)}
+  ${box(530, 360, 440, 240, 'Signal service', 'dedup · match · select', true)}
   ${arrow(970, 420, 1110, 270)}${arrow(970, 480, 1110, 480)}${arrow(970, 540, 1110, 690)}
   ${box(1120, 200, 400, 140, 'Meta CAPI', 'one app, per restaurant')}${box(1120, 410, 400, 140, 'Customer lists', 'reservations · customers')}${box(1120, 620, 400, 140, 'Anonymous guests', 'dataset audience')}
   <text x="80" y="850" font-family="${FONT}" font-size="28" fill="#64748b">Every source feeds one service; Meta sees each conversion exactly once</text>`);

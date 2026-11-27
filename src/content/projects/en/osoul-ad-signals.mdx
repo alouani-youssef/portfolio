@@ -1,6 +1,6 @@
 ---
 title: "Osoul deep-dive: ad signals, CAPI and Meta audiences"
-summary: "One signal service turns QR scans, orders, reservations, the waitlist and visits into deduplicated, masked Conversions API events and three Meta audiences per restaurant."
+summary: "One signal service deduplicates, matches and masks QR scans, orders, reservations, the waitlist and visits, and a sync engine decides which of them reach Meta."
 area: backend
 kind: founder
 parent: en/osoul
@@ -16,7 +16,7 @@ updatedAt: 2026-11-27
 ---
 import OsoulAdSignalsDiagram from '../../../components/diagrams/OsoulAdSignalsDiagram.astro';
 
-Part of the [Osoul platform](/projects/osoul) case study. The transport underneath, signed events and the Go tracking service, is in [server-side tracking and CAPI sync](/projects/osoul-server-side-tracking). This page is about what happens to those events once they arrive: how each one is cleaned, deduplicated, matched to a guest and masked, how it reaches Meta exactly once, and how one Meta app manages ads data for every restaurant.
+Part of the [Osoul platform](/projects/osoul) case study. The transport underneath, signed events and the Go tracking service, is in [server-side tracking and CAPI sync](/projects/osoul-server-side-tracking). This page is about what happens to those events once they arrive: how each one is cleaned, deduplicated, matched to a guest and masked, how an engine decides which events are worth sending, how they reach Meta exactly once, and how one Meta app manages ads data for every restaurant.
 
 ## Problem
 
@@ -51,8 +51,10 @@ flowchart TB
     dedup --> norm[Normalise]
     norm --> match[Identity match · guest record]
     match --> mask[Mask · hash, drop free text]
+    mask --> engine{Sync engine · sync or skip, with a reason}
   end
-  mask --> app[One Osoul Meta app · per-restaurant access]
+  engine -->|selected| app[One Osoul Meta app · per-restaurant access]
+  engine -->|skipped| internal[(Osoul analytics only)]
   app --> capi[Conversions API · restaurant dataset]
   app --> lists[Customer-list audiences · reservations, customers]
   app --> anon[Dataset audience · anonymous guests]
@@ -68,7 +70,7 @@ Every app sends its events to the same signal service instead of talking to Meta
 
 <div class="table-scroll">
 
-| Source | What it carries | Identity available | What Meta receives |
+| Source | What it carries | Identity available | What Meta can receive, if selected |
 | --- | --- | --- | --- |
 | QR scan | Table, session, `fbclid` from the ad click | Anonymous: `fbp`, `fbc`, IP, user agent | `ViewContent`, and membership of the anonymous-guests audience |
 | Order | Items and amounts within a table session | Same as the session | Nothing on its own: orders are folded into the visit |
@@ -86,7 +88,23 @@ Every app sends its events to the same signal service instead of talking to Meta
 4. **Normalisation.** Identifiers are brought to the exact form Meta matches against: phone numbers to E.164 digits with the country code (a Moroccan `06…` becomes `2126…`), emails trimmed and lowercased, names stripped of accents and spaces, currencies and amounts in a single format.
 5. **Identity matching.** The event is attached to a guest record using deterministic keys only: a normalised phone or email from a reservation or waitlist entry, or the table session that links a QR scan to the order and the visit. The guest record's id becomes the `external_id` Meta sees, so the same guest has the same id in every event.
 6. **Masking.** Everything that may leave the platform is reduced to what Meta needs. Identifiers are hashed with SHA-256 after normalisation; names, raw phone numbers and free-text fields such as reservation notes, which can hold allergies or other health details, are dropped. Guests without ad consent keep only the anonymous browser identifiers.
-7. **Delivery.** Conversions API events are batched per restaurant dataset, and audience changes are queued per audience. Both go out through the same Meta app with that restaurant's access.
+7. **Sync decision.** A processed event is not automatically sent. The sync engine decides, event by event, whether it goes to Meta, to an audience, to both or nowhere, and records why.
+8. **Delivery.** Selected Conversions API events are batched per restaurant dataset, and audience changes are queued per audience. Both go out through the same Meta app with that restaurant's access.
+
+### Deciding what Meta should see
+
+Not every event helps Meta. It optimises on whatever it receives, so noise is not harmless: a stream of low-value or unmatchable events teaches it to find more people like them. The sync engine exists to send fewer, better signals.
+
+For each processed event it answers a few questions in order:
+
+- **Is this event type enabled for this restaurant?** Each restaurant chooses which signals feed its ads, for example bookings and visits but not waitlist entries.
+- **Does it describe a real guest outcome?** Staff test bookings, internal and complimentary tickets, and events from demo tables are never sent.
+- **Is it worth learning from?** A QR scan with no ad click behind it, or a zero-value ticket, adds volume without teaching Meta anything about guests who spend.
+- **Can Meta match it?** Events without enough identifiers to reach a useful match quality are kept for Osoul's own analytics instead of being sent.
+- **Is it still in time?** Events about to fall outside Meta's accepted window are dropped rather than sent with a wrong time.
+- **Is the guest allowed in?** Consent and the restaurant's settings decide whether identifiers are attached and whether the guest may enter an audience.
+
+Every decision is stored with its reason, synced or skipped and why. That makes the engine auditable: when a restaurant asks why a booking did not show up in Events Manager, the answer is a record, not a guess. It also makes rule changes safe to reason about, since the effect of a new rule can be measured on past decisions before it is switched on.
 
 ### Deduplication: idempotency, timing and platform ids
 
@@ -126,11 +144,12 @@ Osoul uses a single Meta app to access and manage ads data on behalf of its cust
 ## Key decisions
 
 1. **One signal service instead of one integration per app.** Deduplication, identity and consent can only be decided where all events meet. Apps send events; only the service talks to Meta.
-2. **Idempotency first, Meta's window last.** Meta's 48-hour deduplication only covers pixel and server overlap. Keys recorded by the service are what stop retries, replays and crashes from ever producing a second conversion.
-3. **Send the visit, not the orders.** Sending each order as a purchase would count one table several times. Waiting for the ticket to close costs a few hours of latency and gives Meta one purchase with the real value.
-4. **Deterministic identity only.** Guests are matched on exact normalised phone, email or table session, never on guesses. A wrong merge would send one guest's history under another guest's id.
-5. **Mask before delivery, not in it.** The delivery workers receive hashed identifiers only, so a logging mistake there cannot leak a phone number, and nothing from reservation notes can reach Meta.
-6. **One app, isolated per restaurant.** A single reviewed Meta app keeps onboarding to one click, while per-tenant tokens, queues and audiences keep restaurants as isolated in Meta as they are in Osoul's databases.
+2. **Select, don't forward.** Syncing everything is the easy default and the wrong one: Meta learns from noise as readily as from signal. A dedicated engine decides what is synced, per restaurant and per event, and records why.
+3. **Idempotency first, Meta's window last.** Meta's 48-hour deduplication only covers pixel and server overlap. Keys recorded by the service are what stop retries, replays and crashes from ever producing a second conversion.
+4. **Send the visit, not the orders.** Sending each order as a purchase would count one table several times. Waiting for the ticket to close costs a few hours of latency and gives Meta one purchase with the real value.
+5. **Deterministic identity only.** Guests are matched on exact normalised phone, email or table session, never on guesses. A wrong merge would send one guest's history under another guest's id.
+6. **Mask before delivery, not in it.** The delivery workers receive hashed identifiers only, so a logging mistake there cannot leak a phone number, and nothing from reservation notes can reach Meta.
+7. **One app, isolated per restaurant.** A single reviewed Meta app keeps onboarding to one click, while per-tenant tokens, queues and audiences keep restaurants as isolated in Meta as they are in Osoul's databases.
 
 ### What made it hard
 
