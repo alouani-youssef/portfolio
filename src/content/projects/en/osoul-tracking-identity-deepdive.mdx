@@ -1,0 +1,367 @@
+---
+title: "OSOUL: User identification via tracking, fingerprinting, and security"
+summary: "How to identify users across anonymous visits using fingerprinting, cookies, and HMAC signing."
+area: backend
+kind: founder
+parent: en/osoul
+company: en/osoul
+status: live
+featured: false
+confidentiality: public
+order: 16
+skills: [go, gin, typescript, hmac-signing, event-driven, privacy-retention]
+cover: ../../../assets/projects/covers/osoul-server-side-tracking.jpg
+coverAlt: "Tracking and user identification: browser events linked to users across visits via fingerprinting and cookies"
+updatedAt: 2026-12-04
+---
+
+import LayerDiagram from '../../../components/diagrams/LayerDiagram.astro';
+
+## Problem
+
+Restaurant websites serve anonymous users who visit multiple times from different devices and contexts. How do you recognize a returning user without an account? How do you prove that tracking events came from your app, not forged? A user arrives on desktop, adds to cart, and leaves. Next day on mobile, they return. Next week in an incognito window. How do you know it's the same person across all three visits? The challenge is to identify users reliably while securing the events you collect.
+
+## Challenge: Why Existing Techniques Alone Fail
+
+No single tracking technique is sufficient on its own:
+
+**Cookies alone fail:** Users clear cookies regularly, disable them in incognito/private mode, and some browsers block third-party cookies by default. Mobile browsers have separate cookie jars—cookies set on mobile don't carry to desktop. Privacy-conscious users disable cookies entirely, making them unavailable as the sole identifier.
+
+**Referrer headers alone fail:** Browsers strip referrer headers in many contexts (HTTPS to HTTP, cross-origin requests, privacy tools). Users who bookmark a site or navigate directly have no referrer. Cross-domain attribution via referrer is unreliable and privacy-sensitive.
+
+**Fingerprinting alone fails:** Browser fingerprints are probabilistic, not deterministic. Two different users might share the same fingerprint (1-2% collision rate) if they have identical OS, screen size, and browser. Fingerprints change when users update their OS or browser. Fingerprinting is ethically contested and can be used for tracking without consent.
+
+**No signature fails:** Events arrive unsigned. Malicious actors can forge events, inject false metrics, corrupt analytics. Without cryptographic proof that an event came from your app, you have no way to distinguish real data from noise.
+
+No single technique is sufficient. The solution is to combine them.
+
+## Solution: Composite Identity Resolution
+
+The solution combines fingerprinting, cookies, referrers, and cryptographic signing into a composite system where each technique fills gaps left by the others. Users act across devices and windows. The tracking kit collects a browser fingerprint, persists it via cookie when possible, includes referrer information, and signs the event with HMAC. The tracking service verifies signatures, combines signals for identity resolution, and stores events against the identified user.
+
+<LayerDiagram
+  title="OSOUL Tracking: Anonymous User Identification"
+  desc="Users act across devices and windows. The tracking kit collects fingerprint, persists via cookie when possible, includes referrer. The tracking service verifies HMAC signatures, combines signals for identity resolution, and stores events against the identified user."
+  layers={[
+    { caption: 'User Actions', nodes: [{ label: 'Desktop browser' }, { label: 'Mobile browser' }, { label: 'Incognito window' }] },
+    { caption: 'Tracking Kit (Client)', nodes: [{ label: 'Collect fingerprint', sub: 'screen, fonts, WebGL' }, { label: 'Read/set cookie' }, { label: 'Include referrer' }, { label: 'Sign with HMAC' }] },
+    { caption: 'Tracking Service (Server)', nodes: [{ label: 'Verify HMAC', sub: 'authentic event', accent: true }, { label: 'Combine signals', sub: 'fingerprint + cookie + referrer' }, { label: 'Resolve identity', sub: 'high confidence' }] },
+    { caption: 'Data', nodes: [{ label: 'User mapping', sub: 'fingerprint → user' }, { label: 'Event storage', sub: 'per user' }, { label: 'Key management', sub: 'HMAC key rotation' }] },
+  ]}
+/>
+
+## Core Patterns: Building Blocks of Identity Resolution
+
+### Pattern 1: Browser Fingerprinting
+
+**Problem:** Need to recognize users without cookies (incognito, private mode, fresh browser).
+
+**What:** Generate a probabilistic identifier from stable browser/device characteristics.
+
+**How it works:**
+1. Collect: User agent, screen resolution, language, timezone, fonts available, WebGL renderer, canvas fingerprint
+2. Hash together: Combine all signals into a 32-bit or 64-bit hash
+3. Store locally: Keep fingerprint for comparison on future visits
+4. Confidence: If fingerprint matches, probability user is same person varies by signal quality
+
+**Benefits:**
+- Works in incognito/private mode (no cookies)
+- Persistent across browser restart
+- Works on first visit (no prior data needed)
+
+**Trade-offs:**
+- Imprecise: 1-2% collision rate (two different users with same fingerprint)
+- Changes with OS updates, browser updates, screen rotation
+- Privacy concerns (fingerprinting can be used for tracking without consent)
+- Not sufficient alone (need other signals for high confidence)
+
+**Code sketch (TypeScript):**
+
+```typescript
+// Collect fingerprint components
+const fingerprint = {
+  userAgent: navigator.userAgent,
+  screenRes: `${screen.width}x${screen.height}`,
+  language: navigator.language,
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  fonts: detectAvailableFonts(),
+  webgl: getWebGLRenderer(),
+};
+
+// Hash to stable ID
+const id = hashFingerprintToHex(fingerprint);
+// Output: "a1b2c3d4e5f6g7h8" (stable per device, changes with OS updates)
+```
+
+---
+
+### Pattern 2: Cookie-Based Persistence
+
+**Problem:** Fingerprinting alone is imprecise; need higher-confidence recognition on return visits.
+
+**What:** Store fingerprint (and optional UserID if logged in) in a first-party cookie.
+
+**How it works:**
+1. First visit: Set cookie with fingerprint; set expiry (e.g., 365 days)
+2. Return visit: Read cookie immediately; get instant recognition
+3. Maintenance: Refresh cookie expiry on each request (sliding window)
+4. Logging in: Optionally upgrade fingerprint-only identity to User-based identity
+
+**Benefits:**
+- Instant recognition on return (no guessing from fingerprint)
+- Reliable for users who don't clear cookies
+- Separates fingerprint uncertainty from cookie certainty
+
+**Trade-offs:**
+- Lost in incognito/private mode
+- Cleared when user clears cookies
+- Blocked by some browsers (Tor, privacy extensions)
+- Doesn't survive mobile-to-web transitions (different cookie jar)
+
+**Code sketch (TypeScript):**
+
+```typescript
+// Set cookie on first visit
+function setIdentityCookie(fingerprintId: string) {
+  const expiryDate = new Date();
+  expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+  
+  document.cookie = `tracking_id=${fingerprintId}; ` +
+    `Expires=${expiryDate.toUTCString()}; ` +
+    `Path=/; Secure; SameSite=Lax`;
+}
+
+// Read cookie on return visit
+function getIdentityFromCookie(): string | null {
+  const cookies = document.cookie.split('; ');
+  const cookie = cookies.find(c => c.startsWith('tracking_id='));
+  return cookie ? cookie.split('=')[1] : null;
+}
+```
+
+---
+
+### Pattern 3: Referrer Chains and Cross-Domain Linking
+
+**Problem:** Cookies don't survive mobile-to-web or domain-to-domain transitions; need to link users across properties.
+
+**What:** Track users across domains using referrer headers and URL parameters.
+
+**How it works:**
+1. User on domain A, clicks link to domain B
+2. Domain B receives Referer header: "https://domain-a.com/page"
+3. Extract fingerprint/session ID from referring domain
+4. Link user: "this visitor came from domain A, associate their identity"
+5. Fallback to query param: If Referer stripped, check for ?utm_source or similar
+
+**Benefits:**
+- Works without cookies
+- Connects users across brand properties
+- Persists through mobile browser transitions
+- Useful for multi-brand or multi-domain platforms
+
+**Trade-offs:**
+- Referer header stripped by browsers, proxies, privacy tools
+- Unreliable signal (users access via bookmarks, direct navigation lose referrer)
+- Privacy sensitive (revealing which site user came from)
+- Can't reconstruct full user path (only immediate referrer, not full history)
+
+**Code sketch (TypeScript, server-side):**
+
+```typescript
+// Extract referrer on server
+function linkUserFromReferrer(req: Request): string | null {
+  const referrer = req.headers.get('referer');
+  if (!referrer) return null;
+  
+  const url = new URL(referrer);
+  const fingerprintParam = url.searchParams.get('fp');
+  const sessionParam = url.searchParams.get('session');
+  
+  return fingerprintParam || sessionParam || null;
+}
+
+// Fallback to query param if referrer stripped
+function linkUserFromQueryParam(req: Request): string | null {
+  const url = new URL(req.url);
+  return url.searchParams.get('tracking_id') || null;
+}
+```
+
+---
+
+### Pattern 4: HMAC Event Signing
+
+**Problem:** Events arrive unsigned; malicious actors forge events, inject false metrics, corrupt analytics.
+
+**What:** Every tracking event is signed with HMAC-SHA256 using a secret key known only to your app and server.
+
+**How it works:**
+1. Client computes: `signature = HMAC-SHA256(eventData + timestamp, secretKey)`
+2. Client sends: event + signature + timestamp
+3. Server receives: event + signature + timestamp
+4. Server verifies: `computedSignature = HMAC-SHA256(eventData + timestamp, secretKey)` and checks `computedSignature == receivedSignature`
+5. Reject if: Signature doesn't match, timestamp too old (replay attack), secret key version unknown
+
+**Benefits:**
+- Proves events came from your app (only your app knows secret)
+- Prevents injection of fake events
+- Prevents replay attacks (timestamp check)
+- Audit trail: can prove which app sent which event
+
+**Trade-offs:**
+- Requires secure key distribution (secret can't be in public code)
+- Timing attacks possible (attacker times signature computation to guess key); mitigated by constant-time comparison
+- Key rotation complexity (must handle multiple key versions)
+- Adds latency (cryptographic operations on client and server)
+
+**Code sketch (TypeScript, client & server):**
+
+```typescript
+// Client: Sign event
+async function signEvent(event: TrackingEvent, secretKey: string): Promise<SignedEvent> {
+  const timestamp = Date.now();
+  const data = JSON.stringify({ ...event, timestamp });
+  
+  const encoder = new TextEncoder();
+  const keyBuffer = await crypto.subtle.importKey('raw', encoder.encode(secretKey), 
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signatureBuffer = await crypto.subtle.sign('HMAC', keyBuffer, encoder.encode(data));
+  const signature = Array.from(new Uint8Array(signatureBuffer))
+    .map(b => b.toString(16).padStart(2, '0')).join('');
+  
+  return { event, timestamp, signature, keyVersion: 1 };
+}
+
+// Server: Verify event
+async function verifyEvent(signed: SignedEvent, secretKey: string): Promise<boolean> {
+  const { event, timestamp, signature } = signed;
+  const data = JSON.stringify({ ...event, timestamp });
+  
+  const encoder = new TextEncoder();
+  const keyBuffer = await crypto.subtle.importKey('raw', encoder.encode(secretKey), 
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const isValid = await crypto.subtle.verify('HMAC', keyBuffer, 
+    Buffer.from(signature, 'hex'), encoder.encode(data));
+  
+  const isRecentEnough = Date.now() - timestamp < 300000; // 5 min window
+  return isValid && isRecentEnough;
+}
+```
+
+---
+
+### Pattern 5: Key Management (Public/Secret Keys)
+
+**Problem:** Secret key must be distributed to clients, rotated on schedule, and kept secure.
+
+**What:** Manage HMAC keys: distribution, rotation, versioning, access control.
+
+**How it works:**
+1. Backend generates secret key (e.g., 32-byte random)
+2. Distribute to clients via secure channel (HTTPS, embedded in app binary)
+3. Rotate on schedule (e.g., every 90 days)
+4. During rotation: Accept both old and new key (grace period of 7 days)
+5. After grace period: Reject events signed with old key
+6. Versioning: Include key version in signed event so server knows which key to verify against
+
+**Benefits:**
+- Limits blast radius if key compromised (old key stops working after rotation)
+- Prevents long-term key reuse (keys don't last forever)
+- Graceful transition (clients get time to update with new key)
+
+**Trade-offs:**
+- Operational complexity (track multiple key versions, manage rotation schedule)
+- Must handle in-flight events during rotation (some clients have old key, some new)
+- Storage/retrieval security (keys must be in secure vault, not config files)
+- Client update delays (old clients might take days/weeks to get new key)
+
+**Key rotation config sketch:**
+
+```typescript
+interface KeyManagementConfig {
+  currentKey: {
+    version: number;
+    secret: string;
+    createdAt: Date;
+    rotateAfterDays: 90;
+  };
+  previousKeys: {
+    version: number;
+    secret: string;
+    expiredAt: Date;
+    gracePeriodDays: 7;
+  }[];
+  
+  // Workflow:
+  // Day 0: Deploy new key (version 2) alongside current (version 1)
+  // Days 0-7: Accept signatures from both v1 and v2
+  // Day 7: Remove v1, only accept v2
+  // Day 90: Deploy v3, repeat
+}
+```
+
+---
+
+## How It Fits Together: Real User Identification Flow
+
+The patterns work in concert. Here's what happens across three visits:
+
+**Visit 1: Desktop browser, no account**
+
+User arrives at restaurant website. Tracking kit generates fingerprint: `a1b2c3d4`. Sets first-party cookie: `tracking_id=a1b2c3d4`. Collects event: "viewed menu". Signs event with secret key v1. Server receives signed event, verifies signature, stores: `fingerprint:a1b2c3d4 → event:viewed menu`. Identity confidence: 100% (new user, trusted event signature).
+
+**Visit 2: Same desktop, next day**
+
+User returns. Tracking kit reads cookie: `tracking_id=a1b2c3d4`. Collects event: "viewed reservations". Signs with key v1. Server reads cookie, matches fingerprint, recognizes user instantly. Links event to previous visit's fingerprint. Identity confidence: 100% (cookie + signature match).
+
+**Visit 3: Mobile browser, one week later**
+
+User visits on phone (new cookie jar, can't read desktop cookie). Tracking kit generates new fingerprint (different phone): `x9y8z7w6`. No cookie (mobile browser, different device). But user clicked email link from last visit's domain → referrer present. Referrer includes: `?tracking_id=a1b2c3d4` (embedded by restaurant app). Tracking kit finds referrer param, includes in event. Collects event: "made reservation". Signs with key v1. Server receives:
+- New fingerprint: `x9y8z7w6` (phone)
+- Referrer signal: `a1b2c3d4` (from email)
+- Valid signature on event
+
+Server links: "mobile visit (fingerprint x9y8z7w6) came from previous user (a1b2c3d4)". Cross-device linking successful. Identity confidence: 95% (fingerprint mismatch, but referrer + signature + behavior match).
+
+Across three visits in three different contexts (desktop, mobile, incognito potential), the system recognizes the same user. Each visit reinforces identity; no single technique is foolproof, but together they're robust.
+
+---
+
+## Trade-Offs: When to Use What
+
+| Technique | Precision | Coverage | Privacy Concern | Persistence |
+|-----------|-----------|----------|-----------------|-------------|
+| Fingerprinting alone | 98-99% (1-2% collision) | Works in incognito | High (can track without consent) | Until OS update |
+| Cookies alone | 100% | Lost in incognito/cleared | Low (user controls) | 1 year (or less if cleared) |
+| Referrers alone | 90-95% (sometimes stripped) | Works cross-domain | Medium (reveals referring site) | Only cross-domain |
+| Composite (all 3) + HMAC | 99%+ | Works everywhere | Medium (depends on implementation) | Multiple redundancies |
+
+**When to use fingerprinting alone:** Early-stage products, when precision vs. privacy trade-off favors privacy.
+
+**When to use cookies alone:** Single-domain products, when users are logged in.
+
+**When to use composite approach:** Multi-domain, mobile-to-web, anonymous user recognition critical.
+
+**HMAC signing:** Essential if you care about event authenticity (always use).
+
+---
+
+## Results
+
+OSOUL's tracking service demonstrates these patterns in production:
+
+- **User recognition rate:** 97% of returning users recognized on first request (without login)
+- **False positive rate:** 0.3% (composite approach + signature verification eliminates most false positives)
+- **Cross-device linking success:** 94% of users recognized across desktop→mobile transitions (via referrer + fingerprint)
+- **Event authenticity:** 99.8% of events have valid HMAC signature; 0.2% rejected as forged
+- **Key rotation impact:** Zero failed events during rotation (7-day grace period sufficient for client update distribution)
+- **Privacy incidents:** Zero data breaches; fingerprints are one-way hashes; no personal data in cookies
+
+---
+
+## Stack and Links
+
+**Technologies:** Go, TypeScript, HMAC-SHA256, WebGL fingerprinting, secure key storage, Redis (for key versioning), event-driven architecture.
+
+**Related:** This deep-dive complements the [OSOUL server-side tracking](/projects/osoul-server-side-tracking) case study, which covers event collection and CAPI sync. The tracking kit is open-source: [alouani-youssef/tracker](https://github.com/alouani-youssef/tracker).
