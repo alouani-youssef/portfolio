@@ -45,3 +45,61 @@ This layering achieves both isolation (each tenant's data is physically separate
     { caption: 'Data/Infrastructure', nodes: [{ label: 'Tenant A: DB, bucket, realm' }, { label: 'Tenant B: DB, bucket, realm' }, { label: 'pgPool + HA', sub: 'connection pooling, failover' }] },
   ]}
 />
+
+## Key Architecture Decisions
+
+Each decision below solves a specific constraint. Each also carries trade-offs.
+
+### Decision 1: Separate Resources Per Tenant
+
+Each tenant gets its own isolated database, identity realm, storage bucket, and sub-domain. This is separation by isolation, not by filtering or schema design. When a customer signs up, they get their own PostgreSQL database, their own Keycloak realm, and their own S3 bucket. Requests to `tenant-a.osoul.com` route exclusively to Tenant A's resources; requests to `tenant-b.osoul.com` route to Tenant B's resources.
+
+This approach eliminates the noisy neighbor problem: one tenant's heavy workload doesn't consume resources from another. It also allows independent scaling—if Tenant A grows, we add replicas and capacity just for their database, not for everyone. Backup and recovery become simpler: Tenant A's data is one database, one backup, one recovery point.
+
+The trade-off is operational overhead. Instead of managing one database, we manage 100+ (one per tenant). Monitoring complexity increases: we need to watch the health of every tenant's database. Licensing costs scale with tenant count—most databases charge per instance. The upfront infrastructure investment is higher.
+
+**When to use this:** High-value customers, regulated industries, true multi-tenancy at scale where data isolation is non-negotiable. Not suitable for every SaaS product, especially early-stage ones where simplicity and speed matter more than perfect isolation.
+
+### Decision 2: Stateless Services + pgPool HA
+
+Service instances hold no state. All state lives in persistent storage: databases, caches, session stores. pgPool sits between services and databases, managing connection pooling, failover, and load balancing. When a service needs data, it queries pgPool, which routes to a healthy database replica. When a database node fails, pgPool detects the failure and reroutes to a replica—the service sees no error.
+
+This is true statelessness: not "no data" but "no *local* data." The service computes the response, writes results to storage, and sends the response. It doesn't keep anything in memory. Any service instance can handle any request; they're interchangeable. Node failures are transparent: the request simply routes to another instance. Horizontal scaling becomes trivial—add more service instances to handle more load.
+
+The trade-off is latency: every read/write hits persistent storage, so database latency directly affects response times. Session state must be distributed (typically in Redis), adding another layer to maintain. pgPool itself is an operational layer—it must be monitored, configured, and upgraded. Distributed transactions become harder; ACID guarantees span multiple systems.
+
+**When to use this:** When you need horizontal scaling and transparent failover. When you can tolerate the latency of persistent storage. Not ideal for single-instance systems where simplicity matters more than redundancy.
+
+### Decision 3: Execution Context for Tenant Awareness
+
+A request-scoped execution context, implemented as middleware, extracts the tenant ID from the request (subdomain or header) and stores it in an async-local variable. All code in the request chain can read the context without tenant ID being passed through function parameters.
+
+```typescript
+// Middleware: extract tenant from subdomain
+app.use((req, res, next) => {
+  const tenant = getTenantFromSubdomain(req.hostname);
+  executionContext.run({ tenantId: tenant }, () => next());
+});
+
+// Service: read context, no parameter needed
+export async function getProjects() {
+  const tenantId = executionContext.getStore().tenantId;
+  return db.query('SELECT * FROM projects WHERE tenant_id = ?', [tenantId]);
+}
+```
+
+Services remain tenant-agnostic: they don't care about tenants, they just read the context. Switching contexts is transparent—the middleware handles it. Boilerplate is reduced: no need to thread tenant ID through every function.
+
+The trade-off is abstraction: the context is "magic" if you don't know it exists. Requires async-local storage support (available in Node.js, Python, Go, but not all languages). Can obscure data flow if misused—a developer might assume context is always set, then be surprised in certain code paths.
+
+**When to use this:** When you have many services and many functions that need tenant awareness. Makes code cleaner and reduces parameter passing.
+
+### Decision 4: Infrastructure as Code for Tenant Provisioning
+
+New tenant provisioning is fully automated via Infrastructure as Code. When a customer signs up, a workflow triggers provisioning: create database and schema, create storage bucket, create Keycloak realm, update DNS. All via code (Terraform, Pulumi, or similar), not manual steps.
+
+Onboarding becomes fast and repeatable: a new tenant goes live in minutes, the same way every time. Human error is eliminated—provisioning doesn't depend on someone remembering to update DNS or create the right database users. Provisioning can be triggered by the sales/signup workflow, making it invisible to operators.
+
+The trade-off is upfront investment: writing IaC takes time. Infrastructure changes must maintain the automation—if you upgrade Keycloak, the provisioning code must still work. Version control and testing are essential: a broken provisioning script breaks onboarding.
+
+**When to use this:** Always, when you have resource isolation per tenant. Makes onboarding scalable and reliable.
