@@ -26,3 +26,22 @@ The constraints were severe. Data isolation wasn't just a nice property; it was 
 A single-instance architecture wouldn't work. Neither would a shared-schema multi-tenancy design, where all customers' data lived in one database and row-level filtering kept them apart—a single query bug would breach isolation, and a database failure would take down all customers.
 
 This required rethinking how data, services, and infrastructure are organized.
+
+## Architecture
+
+The solution separates concerns across four layers: **client facing**, **stateless services**, **execution context**, and **data/infrastructure**. Each layer serves a specific purpose in achieving isolation and resilience.
+
+The client layer routes requests through tenant-specific sub-domains, ensuring the system knows which tenant is making each request before processing begins. Stateless services form a replaceable pool: any instance can handle any request, so node failures are transparent—another instance picks up the request without any failover logic. The execution context layer identifies the tenant from the incoming request and makes that information available to all downstream code without threading it through function parameters. Finally, the data/infrastructure layer holds everything the services need: tenant-isolated databases, storage buckets, identity realms, and pgPool instances that manage connections with built-in failover and load balancing.
+
+This layering achieves both isolation (each tenant's data is physically separated and routed through execution context) and resilience (stateless services + pgPool redundancy means failures are handled transparently).
+
+<LayerDiagram
+  title="OSOUL Multi-Tenancy: Isolation, Scalability, HA"
+  desc="Clients access via tenant-specific sub-domains. Stateless services process requests without storing state. Execution context identifies the tenant and routes to isolated resources (database, bucket, realm). pgPool manages HA and connection pooling. Each tenant's data lives in isolated infrastructure."
+  layers={[
+    { caption: 'Clients', nodes: [{ label: 'tenant-a.osoul.com' }, { label: 'tenant-b.osoul.com' }, { label: 'tenant-c.osoul.com' }] },
+    { caption: 'Services', nodes: [{ label: 'Stateless service pool', sub: 'any instance handles any request', accent: true }] },
+    { caption: 'Execution Context', nodes: [{ label: 'Tenant identification', sub: 'from subdomain/header' }, { label: 'Request routing', sub: 'to tenant resources' }] },
+    { caption: 'Data/Infrastructure', nodes: [{ label: 'Tenant A: DB, bucket, realm' }, { label: 'Tenant B: DB, bucket, realm' }, { label: 'pgPool + HA', sub: 'connection pooling, failover' }] },
+  ]}
+/>
