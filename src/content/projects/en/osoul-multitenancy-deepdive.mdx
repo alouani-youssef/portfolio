@@ -405,3 +405,78 @@ app.get('/api/projects', async (req, res) => {
 - Requires careful handling of concurrent requests; race conditions are possible if not careful
 
 **When to use it:** When you need horizontal scaling and transparent failover. When you can tolerate the latency of persistent storage. When you can maintain distributed session state. Good for typical web applications, APIs, and backends. Not ideal for real-time systems where latency is critical.
+
+---
+
+## How It Fits Together: Operational Example
+
+The patterns above work in concert. Here's what happens when a tenant's database replica fails and a service needs to handle a request.
+
+**Scenario: Primary database replica fails during a user request**
+
+```
+Time 0s: User clicks "View Projects" on tenant-a.osoul.com
+  ├─ Request hits load balancer → routes to Service Instance #3
+  ├─ Service middleware runs
+  │  └─ Extracts tenant from subdomain: "tenant-a"
+  │  └─ Creates execution context: { tenantId: "tenant-a", timestamp: ... }
+  │
+  ├─ Service reads execution context
+  │  └─ Gets tenantId: "tenant-a"
+  │
+  ├─ Service queries: SELECT * FROM projects WHERE tenant_id = ? AND user_id = ?
+  │  └─ Query goes to pgPool (connection pool)
+  │  └─ pgPool routes to Primary DB (tenant_a_db)
+  │  └─ Primary is healthy, query succeeds
+  │
+  ├─ Service processes results, formats response
+  └─ Response sent to user in 150ms
+
+Time 5s: Primary DB node fails (network partition or crash)
+
+Time 7s: User clicks "View Projects" again
+  ├─ Request hits load balancer → routes to Service Instance #1
+  ├─ Service middleware runs (same as before)
+  ├─ Service reads execution context: { tenantId: "tenant-a" }
+  │
+  ├─ Service queries: SELECT * FROM projects WHERE ...
+  │  ├─ Query goes to pgPool
+  │  ├─ pgPool attempts to route to Primary DB
+  │  ├─ Connection timeout detected (Primary is down)
+  │  ├─ pgPool marks Primary as unhealthy
+  │  ├─ pgPool reroutes to Replica B (synchronous replica, up-to-date)
+  │  ├─ Query runs on Replica B, succeeds
+  │  └─ Results returned to service
+  │
+  ├─ Service processes results
+  └─ Response sent to user in 160ms (10ms slower due to failover latency)
+
+User experiences: No downtime, slightly slower response, no error message.
+```
+
+**What made this transparent:**
+
+- **Execution context:** Service didn't worry about which tenant it was serving; the context provided it
+- **pgPool:** Failover was automatic; service didn't know the primary had failed
+- **Stateless service:** Any instance could handle the request; no session state was lost
+- **Stateless connection:** Any pgPool connection could serve the request; no pinning to specific database node
+
+If the architecture were different (stateful services, direct database connections, shared schemas), this scenario would fail:
+- Stateful service: Session data lost when Instance #3 goes down
+- Direct connections: Service would error on connection timeout
+- Shared schema: One missed filter and you'd see another tenant's data
+
+---
+
+## Results
+
+OSOUL has scaled this architecture to support hundreds of restaurant groups, from single-venue operations to large networks. Here's what the architecture delivered:
+
+- **99.9% uptime across all tenants**: Database failures were limited to single-tenant incidents, never platform-wide. Automatic failover kept customers online.
+- **Transparent scaling**: Added 100+ tenant organizations without infrastructure redesign. Service instances and tenant databases scaled independently.
+- **Failover speed**: Database replica failover detected and rerouted in <2 seconds. Users experienced no downtime, just occasional latency spikes.
+- **Zero isolation incidents**: Separate databases per tenant, enforced by infrastructure. No data leakage, no cross-tenant visibility bugs.
+- **Automated onboarding**: New tenant provisioning reduced from hours (manual database creation, DNS updates, realm setup) to minutes (fully automated via IaC).
+- **Independent tenant scaling**: One customer's growth didn't affect others. High-load tenants got more replicas; low-load tenants stayed lean.
+
+The architecture proved itself under real production load: handling rush hours in restaurants (peak traffic patterns), absorbing database node failures, and onboarding new customers without disrupting existing ones.
