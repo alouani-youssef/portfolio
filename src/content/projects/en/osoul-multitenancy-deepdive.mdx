@@ -253,3 +253,155 @@ health_check_timeout = 3       # timeout after 3s
 - Latency adds up if pgPool is far from services (keep them close, same network segment)
 
 **When to use it:** When you need horizontal scaling and transparent failover. When database latency is acceptable. When you have multiple database replicas to failover to. Not ideal for single-database systems where simplicity is more important than redundancy.
+
+---
+
+### Pattern 3: Separate Resources Per Tenant (Isolation & Scaling)
+
+**Problem:** Shared database schemas or storage buckets mean isolation depends on filters in every query. One missed filter or a misconfigured view leaks data. Shared resources also create noisy neighbor problems: one tenant's heavy workload consumes resources from others.
+
+**Pattern:** Each tenant gets isolated resources: separate PostgreSQL database (or separate schema + pgPool routing), separate storage bucket, separate identity realm, separate sub-domain. Isolation is enforced by infrastructure, not by application code.
+
+**How it works:**
+1. New tenant signup triggers provisioning workflow
+2. Create database: `tenant_b_db` on the same PostgreSQL server (or different server)
+3. Create storage bucket: `osoul-tenant-b-data` in S3
+4. Create identity realm: Keycloak realm `tenant-b`
+5. Configure DNS: `tenant-b.osoul.com` → service pool
+6. Update service routing: requests to `tenant-b.osoul.com` route to `tenant_b_db`
+
+Requests to `tenant-a.osoul.com` go to Tenant A's database. Requests to `tenant-b.osoul.com` go to Tenant B's database. Database-level isolation: a SQL query can't accidentally cross tenants because the databases are separate.
+
+**Benefits:**
+- Isolation is guaranteed by infrastructure, not by code filters
+- One tenant's growth doesn't affect others; Tenant A's heavy traffic doesn't slow Tenant B
+- Backup and recovery per tenant is simpler; each tenant's data is one database
+- Easier compliance audits; data is physically separated
+- Independent scaling; add replicas to Tenant A without touching Tenant B
+
+**Operations sketch:**
+
+```bash
+# Provisioning workflow (pseudo-code)
+function provisionTenant(tenantName: string) {
+  // Create database
+  const dbName = `${tenantName}_db`;
+  postgres.createDatabase(dbName);
+  postgres.createUser(`${tenantName}_user`, password);
+  
+  // Create storage bucket
+  s3.createBucket(`osoul-${tenantName}-data`);
+  s3.setBucketPolicy(`osoul-${tenantName}-data`, {
+    principal: 'arn:aws:iam::xxx:user:osoul-service',
+    action: 's3:*',
+  });
+  
+  // Create identity realm
+  keycloak.createRealm(tenantName);
+  keycloak.createClientScope(tenantName, 'osoul-api');
+  
+  // Update DNS
+  route53.createRecord({
+    name: `${tenantName}.osoul.com`,
+    value: 'service-lb.osoul.internal',
+  });
+  
+  // Update service routing
+  serviceMesh.addRoute({
+    hostname: `${tenantName}.osoul.com`,
+    database: dbName,
+    bucket: `osoul-${tenantName}-data`,
+  });
+}
+```
+
+**Trade-offs:**
+- Higher operational overhead; instead of managing one database, manage 100+ (one per tenant)
+- Monitoring complexity increases; must watch the health of all tenant databases
+- Licensing costs scale with tenant count; most databases charge per instance
+- Initial infrastructure investment is higher; more servers, more configuration
+- Schema migration complexity; upgrading schema must be done per tenant (can be automated, but adds moving parts)
+
+**When to use it:** High-value customers, regulated industries (HIPAA, SOC 2), true multi-tenancy at scale where data isolation is non-negotiable. When you can afford the operational overhead. Not suitable for early-stage SaaS where simplicity and speed matter more than perfect isolation.
+
+---
+
+### Pattern 4: Stateless Service Architecture
+
+**Problem:** Stateful services don't scale horizontally and fail hard. If a service instance holds user session data in memory and that instance crashes, the session is lost. Failover requires reconnecting, re-authenticating, or re-uploading data. Horizontal scaling requires pinning requests to specific instances (sticky sessions), which defeats the purpose of load balancing.
+
+**Pattern:** All state lives in persistent storage (databases, caches, session stores). Services are stateless: they compute and respond, but don't keep data in memory. Any service instance can handle any request; they're interchangeable.
+
+**How it works:**
+1. User logs in
+   - Service validates credentials
+   - Service creates session in Redis: `sessions:{sessionId} = {userId, tenantId, ...}`
+   - Service returns `sessionId` as cookie
+2. User requests `/api/projects`
+   - Service reads session from Redis: `const session = redis.get(sessionId)`
+   - Service queries projects from database: `SELECT * FROM projects WHERE user_id = ? AND tenant_id = ?`
+   - Service returns projects
+3. Service instance crashes
+   - Request routes to another instance (load balanced)
+   - That instance reads session from Redis (still there)
+   - That instance queries database (data unchanged)
+   - Request succeeds; user sees no downtime
+
+**Benefits:**
+- Any service instance can handle any request; they're replaceable
+- Node failures are transparent; request routes to another instance
+- Horizontal scaling is trivial; add instances to the pool
+- Rolling updates are safe; no state to migrate
+- Testing is easier; services have no side effects or state
+
+**Code sketch (stateless session handling):**
+
+```typescript
+// WRONG: Stateful (keeps state in memory)
+let sessions = new Map();
+
+app.post('/login', async (req, res) => {
+  const user = await db.query('SELECT * FROM users WHERE email = ?', [req.body.email]);
+  sessions.set(req.sessionId, { userId: user.id });  // ❌ Lost if instance crashes
+  res.send({ sessionId: req.sessionId });
+});
+
+app.get('/api/projects', async (req, res) => {
+  const session = sessions.get(req.sessionId);  // ❌ Undefined if on different instance
+  const projects = await db.query(...);
+  res.send(projects);
+});
+
+// RIGHT: Stateless (all state in persistent storage)
+app.post('/login', async (req, res) => {
+  const user = await db.query('SELECT * FROM users WHERE email = ?', [req.body.email]);
+  await redis.set(req.sessionId, JSON.stringify({ userId: user.id }));  // ✅ Persistent
+  res.send({ sessionId: req.sessionId });
+});
+
+app.get('/api/projects', async (req, res) => {
+  const session = JSON.parse(await redis.get(req.sessionId));  // ✅ Always available
+  const projects = await db.query('SELECT * FROM projects WHERE user_id = ? AND tenant_id = ?', [session.userId, session.tenantId]);
+  res.send(projects);
+});
+```
+
+**Stateful vs. Stateless comparison:**
+
+| Aspect | Stateful | Stateless |
+|--------|----------|-----------|
+| Session storage | In-process memory | Redis or database |
+| Instance affinity | Yes (sticky sessions) | No (load balanced) |
+| Scaling | Limited; instances must carry state | Unlimited; instances are replaceable |
+| Failover | Manual or complex; state is lost | Automatic; request routes to another instance |
+| Testing | Harder; test isolation is tricky | Easier; services are pure functions |
+| Latency | Lower; session in memory | Higher; every read hits persistent storage |
+
+**Trade-offs:**
+- Every read/write hits persistent storage (latency concern); database latency directly affects response time
+- Session storage must be highly available; if Redis crashes, all sessions are lost (mitigation: Redis Sentinel or Cluster)
+- Distributed transactions are harder; ACID guarantees don't span multiple systems
+- Not suitable for ultra-low-latency use cases (e.g., game servers, real-time trading)
+- Requires careful handling of concurrent requests; race conditions are possible if not careful
+
+**When to use it:** When you need horizontal scaling and transparent failover. When you can tolerate the latency of persistent storage. When you can maintain distributed session state. Good for typical web applications, APIs, and backends. Not ideal for real-time systems where latency is critical.
