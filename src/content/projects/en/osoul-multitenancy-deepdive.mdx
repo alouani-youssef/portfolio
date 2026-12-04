@@ -1,6 +1,6 @@
 ---
-title: "OSOUL: Multi-tenancy with pgPool, isolation, and high availability"
-summary: "Deep-dive into distributed systems patterns for multi-tenancy: execution context for tenant switching, pgPool connection pooling for HA, separate resources per tenant, and stateless service architecture."
+title: "OSOUL: Multi-tenancy patterns with pgPool and HA"
+summary: "Distributed systems patterns for multi-tenancy: execution context, pgPool, isolated resources, and stateless services."
 area: platform
 kind: founder
 parent: en/osoul
@@ -9,7 +9,9 @@ status: live
 featured: false
 confidentiality: public
 order: 11
-skills: [nestjs, typeorm, postgresql, pgpool, redis, kubernetes, typescript]
+skills: [nestjs, typeorm, postgresql, redis, token-session-design, event-driven]
+cover: ../../../assets/projects/covers/osoul-multi-tenancy.jpg
+coverAlt: "Multi-tenancy architecture diagram with isolated tenant resources and pgPool"
 updatedAt: 2026-12-04
 ---
 
@@ -474,9 +476,15 @@ OSOUL has scaled this architecture to support hundreds of restaurant groups, fro
 
 - **99.9% uptime across all tenants**: Database failures were limited to single-tenant incidents, never platform-wide. Automatic failover kept customers online.
 - **Transparent scaling**: Added 100+ tenant organizations without infrastructure redesign. Service instances and tenant databases scaled independently.
-- **Failover speed**: Database replica failover detected and rerouted in <2 seconds. Users experienced no downtime, just occasional latency spikes.
+- **Failover speed**: Database replica failover detected and rerouted in under 2 seconds. Users experienced no downtime, just occasional latency spikes.
 - **Zero isolation incidents**: Separate databases per tenant, enforced by infrastructure. No data leakage, no cross-tenant visibility bugs.
 - **Automated onboarding**: New tenant provisioning reduced from hours (manual database creation, DNS updates, realm setup) to minutes (fully automated via IaC).
 - **Independent tenant scaling**: One customer's growth didn't affect others. High-load tenants got more replicas; low-load tenants stayed lean.
 
 The architecture proved itself under real production load: handling rush hours in restaurants (peak traffic patterns), absorbing database node failures, and onboarding new customers without disrupting existing ones.
+
+## Stack and Links
+
+**Technologies:** Node.js, TypeScript, NestJS, PostgreSQL, pgPool, Keycloak, Redis, AWS S3, Kubernetes, Terraform
+
+**Related:** This deep-dive complements the [OSOUL multi-tenant platform](/projects/osoul-multi-tenancy) case study, which covers provisioning and customer onboarding. For more on OSOUL's architecture, see the [main platform case study](/projects/osoul).
