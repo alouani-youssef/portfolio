@@ -103,3 +103,153 @@ Onboarding becomes fast and repeatable: a new tenant goes live in minutes, the s
 The trade-off is upfront investment: writing IaC takes time. Infrastructure changes must maintain the automation—if you upgrade Keycloak, the provisioning code must still work. Version control and testing are essential: a broken provisioning script breaks onboarding.
 
 **When to use this:** Always, when you have resource isolation per tenant. Makes onboarding scalable and reliable.
+
+## Core Patterns: A Reusable Playbook
+
+The following patterns are generalized from OSOUL's implementation. Each is applicable to multi-tenant systems at any scale.
+
+### Pattern 1: Tenant-Aware Execution Context
+
+**Problem:** Services need to know which tenant they're serving without threading tenant ID through every function call. If you pass tenantId as a parameter to every function, you get boilerplate. If you guess the tenant at query time, you risk bugs.
+
+**Pattern:** Implement a request-scoped execution context (middleware) that extracts tenant ID on request entry and stores it in an async-local variable. All code in the request chain can read it without parameters.
+
+**How it works:**
+1. Request arrives: `GET /api/projects` on `tenant-a.osoul.com`
+2. Middleware extracts tenant: `tenant-a`
+3. Middleware stores in async-local context
+4. Service function reads context: `const tenantId = executionContext.getStore().tenantId`
+5. Service queries tenant-scoped data
+6. Response sent; context is scoped to this request only
+
+**Benefits:**
+- Services are tenant-agnostic; they don't know or care about multi-tenancy, they just read context
+- Switching contexts is transparent; middleware handles it
+- Boilerplate is reduced; no parameter passing
+- Easy to audit: all tenant-dependent operations flow through the context
+
+**Code sketch (TypeScript):**
+
+```typescript
+import { AsyncLocalStorage } from 'async_hooks';
+
+interface RequestContext {
+  tenantId: string;
+  userId?: string;
+  timestamp: Date;
+}
+
+const executionContext = new AsyncLocalStorage<RequestContext>();
+
+// Middleware
+app.use((req, res, next) => {
+  const tenant = getTenantFromSubdomain(req.hostname);
+  executionContext.run({ tenantId: tenant, timestamp: new Date() }, () => next());
+});
+
+// Service: access tenant without parameters
+export async function getUserProjects() {
+  const ctx = executionContext.getStore();
+  if (!ctx) throw new Error('No execution context');
+  
+  const projects = await db.query(
+    'SELECT * FROM projects WHERE tenant_id = ? AND user_id = ?',
+    [ctx.tenantId, getCurrentUserId()]
+  );
+  return projects;
+}
+
+// Another service: same pattern, same simplicity
+export async function updateProjectName(projectId: string, newName: string) {
+  const ctx = executionContext.getStore();
+  await db.query(
+    'UPDATE projects SET name = ? WHERE id = ? AND tenant_id = ?',
+    [newName, projectId, ctx.tenantId]
+  );
+}
+```
+
+**Trade-offs:**
+- Requires async-local storage (available in Node.js via AsyncLocalStorage, Python via contextvars, Go via context.Context; not all languages support it)
+- Can be "magic" if developers don't understand async-local storage; they might assume context exists in the wrong place
+- Adds an abstraction layer; data flow is less obvious than parameters
+
+**When to use it:** When you have many services and many functions that need tenant awareness. Makes code cleaner. When you can rely on async-local storage in your language/runtime.
+
+---
+
+### Pattern 2: pgPool for HA and Stateless Connections
+
+**Problem:** Services can't connect directly to tenant databases because:
+1. Connections are stateful—if a service node dies, the connection is lost
+2. Failover requires reconnection logic in the service
+3. Database replicas aren't balanced—some get more traffic than others
+4. Services can't scale horizontally if connections are pinned to specific nodes
+
+**Pattern:** Use pgPool as a reverse proxy between services and databases. Services connect to pgPool, not directly to the database. pgPool manages connections, replica failover, and load balancing. Any service instance can use any connection; connections are stateless from the service's perspective.
+
+**How it works:**
+1. Service sends query to pgPool: `SELECT * FROM users WHERE id = ?`
+2. pgPool picks a healthy connection from the pool (or creates one)
+3. Query runs on the database (primary or replica)
+4. Result returned to service
+5. Connection goes back in the pool
+6. If the primary database fails, pgPool detects it and routes to replica
+7. Service's next query succeeds; no reconnection logic needed
+
+**Failover scenario:**
+```
+Time 0: Service A queries via pgPool
+  → pgPool routes to Primary DB (healthy)
+  → Query succeeds
+
+Time 5s: Primary DB crashes
+  → pgPool detects connection timeout/error
+  → pgPool marks primary as unhealthy
+  → pgPool reroutes to Replica B
+
+Time 7s: Service A sends next query
+  → pgPool routes to Replica B (healthy)
+  → Query succeeds
+  → Service sees no error, no downtime
+```
+
+**Benefits:**
+- Connections are stateless; any service instance can use any connection
+- Failover is automatic; no logic in the service
+- Services scale horizontally; just add instances
+- Load is balanced across replicas
+- Connection pooling reduces overhead; services don't create new connections for every query
+
+**Config sketch (pgPool):**
+
+```
+# pgPool configuration
+listen_addresses = '*'
+port = 5432
+
+# Connection pooling
+num_init_children = 32         # number of worker processes
+max_pool = 4                   # max connections per worker per backend DB
+child_life_time = 300          # recycle connections after 5 min
+connection_life_time = 600     # max connection age
+
+# Failover
+failover_on_backend_error = true
+backend_weight0 = 'host=primary.db.internal weight=1'
+backend_weight1 = 'host=replica1.db.internal weight=1'
+backend_weight2 = 'host=replica2.db.internal weight=1'
+
+# Health checking
+health_check_period = 10       # check health every 10s
+health_check_timeout = 3       # timeout after 3s
+```
+
+**Trade-offs:**
+- Adds an operational layer; pgPool must be monitored and kept healthy
+- Configuration is complex; connection pool sizing, timeout strategy, failover behavior all matter
+- If pgPool itself fails, the entire system fails (mitigation: run pgPool as redundant cluster)
+- Connection timeouts can mask real database issues; requires good alerting
+- Latency adds up if pgPool is far from services (keep them close, same network segment)
+
+**When to use it:** When you need horizontal scaling and transparent failover. When database latency is acceptable. When you have multiple database replicas to failover to. Not ideal for single-database systems where simplicity is more important than redundancy.
