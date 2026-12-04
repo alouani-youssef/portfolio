@@ -1,0 +1,28 @@
+---
+title: "OSOUL: Multi-tenancy with pgPool, isolation, and high availability"
+summary: "Deep-dive into distributed systems patterns for multi-tenancy: execution context for tenant switching, pgPool connection pooling for HA, separate resources per tenant, and stateless service architecture."
+area: platform
+kind: founder
+parent: en/osoul
+company: en/osoul
+status: live
+featured: false
+confidentiality: public
+order: 11
+skills: [nestjs, typeorm, postgresql, pgpool, redis, kubernetes, typescript]
+updatedAt: 2026-12-04
+---
+
+import LayerDiagram from '../../../components/diagrams/LayerDiagram.astro';
+
+Multi-tenant platform serving multiple organizations from a single codebase and infrastructure, with complete data isolation, automatic failover, and horizontal scaling through pgPool connection pooling and stateless service architecture.
+
+## Problem
+
+OSOUL needed to serve multiple tenant organizations simultaneously, with each organization's data completely isolated from every other. When a new customer signed up, they needed their own investors, configurations, branding, and data—all on the same platform backend. At the same time, that platform had to guarantee zero downtime: system failures had to be transparent to users, and service nodes had to come and go without disrupting requests.
+
+The constraints were severe. Data isolation wasn't just a nice property; it was a requirement—one customer must never see another's data. Failover couldn't be manual or logged; a database replica failure had to be detected and rerouted in seconds. And the system had to scale horizontally: adding a new tenant or scaling an existing one shouldn't require infrastructure changes or redeployment.
+
+A single-instance architecture wouldn't work. Neither would a shared-schema multi-tenancy design, where all customers' data lived in one database and row-level filtering kept them apart—a single query bug would breach isolation, and a database failure would take down all customers.
+
+This required rethinking how data, services, and infrastructure are organized.
